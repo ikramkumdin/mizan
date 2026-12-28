@@ -751,3 +751,5 @@ h1 { color: var(--forest); }
   .shop-bar .seg { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); }
   .shop-bar .seg button { padding: 0 6px; }
 }
+.new-acc { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #f6ecdc; border: 1px dashed var(--gold); }
+.new-acc-btns { display: flex; justify-content: flex-end; gap: 8px; }

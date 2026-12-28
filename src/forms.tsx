@@ -165,6 +165,7 @@ function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, pre
   const [origCur, setOrigCur] = useState<Currency>(f.orig?.currency ?? "USD");
   const [rateIn, setRateIn] = useState("");
   const [planFor, setPlanFor] = useState<Txn | null>(null); // after saving an income with a saving plan
+  const [newAcc, setNewAcc] = useState<{ for: "from" | "to"; name: string; currency: Currency } | null>(null);
   const liveSources = sources.filter((x) => x.active);
   const presetSrc = useState(() => (!txn && preset?.sourceId ? preset.sourceId : undefined))[0];
   const set = <K extends keyof Txn>(k: K, v: Txn[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -280,17 +281,39 @@ function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, pre
         {!fromGoal && (
           <div className={f.type === "transfer" ? "row2" : ""}>
             <label className="f">{f.type === "income" ? "Into" : "From"}
-              <select value={f.accountId ?? ""} onChange={(e) => set("accountId", e.target.value)} required>
-                {live.map((a) => <option key={a.id} value={a.id}>{a.name} · {fmt(bal[a.id] ?? 0, a.currency)}</option>)}
+              <select value={f.accountId ?? ""} onChange={(e) => (e.target.value === "__new" ? setNewAcc({ for: "from", name: "", currency: "USD" }) : set("accountId", e.target.value))} required>
+                {live.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency}) · {fmt(bal[a.id] ?? 0, a.currency)}</option>)}
+                <option value="__new">＋ New account…</option>
               </select>
             </label>
             {f.type === "transfer" && (
               <label className="f">To
-                <select value={f.toAccountId ?? ""} onChange={(e) => set("toAccountId", e.target.value)} required>
-                  {live.filter((a) => a.id !== f.accountId).map((a) => <option key={a.id} value={a.id}>{a.name} · {fmt(bal[a.id] ?? 0, a.currency)}</option>)}
+                <select value={f.toAccountId ?? ""} onChange={(e) => (e.target.value === "__new" ? setNewAcc({ for: "to", name: "", currency: "USD" }) : set("toAccountId", e.target.value))} required>
+                  {live.filter((a) => a.id !== f.accountId).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency}) · {fmt(bal[a.id] ?? 0, a.currency)}</option>)}
+                  <option value="__new">＋ New account (e.g. USD)…</option>
                 </select>
               </label>
             )}
+          </div>
+        )}
+        {newAcc && (
+          <div className="new-acc">
+            <b>New account</b>
+            <div className="row2">
+              <label className="f">Name<input value={newAcc.name} onChange={(e) => setNewAcc({ ...newAcc, name: e.target.value })} placeholder="e.g. Payoneer, Dollar cash" autoFocus /></label>
+              <label className="f">Currency<select value={newAcc.currency} onChange={(e) => setNewAcc({ ...newAcc, currency: e.target.value as Currency })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            </div>
+            <div className="new-acc-btns">
+              <button type="button" className="btn ghost sm" onClick={() => setNewAcc(null)}>Cancel</button>
+              <button type="button" className="btn primary sm" onClick={async () => {
+                const name = newAcc.name.trim() || `${newAcc.currency} account`;
+                const a: Account = { id: uid("a_"), name, type: "bank", currency: newAcc.currency, opening: 0, color: "#c18b62", createdAt: nowIso() };
+                await put("accounts", a);
+                set(newAcc.for === "to" ? "toAccountId" : "accountId", a.id);
+                setNewAcc(null);
+              }}>Add account</button>
+            </div>
+            <small className="muted">Starts at 0. You can set its starting balance later under Money → Accounts.</small>
           </div>
         )}
         {crossCur && (
