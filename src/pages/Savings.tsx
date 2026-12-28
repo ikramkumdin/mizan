@@ -33,14 +33,9 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
       </header>
       {show === "goals" ? <>
 
-      <section className="save-hero card">
-        <Icon name="savings" size={30} />
-        <div><small>Set aside in goals</small><b>{fmt(total, me.base)}</b></div>
-        <button className="btn soft" onClick={() => edit({ kind: "txn", type: "saving" })}>Add money</button>
-      </section>
+      <SavingsTop total={total} finished={finished.length} />
       {!goals.some((g) => g.ekub && g.status !== "spent") && <button className="ekub-hint" onClick={() => edit({ kind: "goal", goalKind: "ekub" })}>👥 In an ekub? <b>Add it</b> and every round you pay is counted as savings.</button>}
 
-      {finished.length > 0 && <a className="wins-chip" href="#/savings" onClick={(e) => { e.preventDefault(); document.getElementById("wins")?.scrollIntoView({ behavior: "smooth" }); }}>🏆 {finished.length} saving{finished.length > 1 ? "s" : ""} done · see them</a>}
       {(["emergency", "ekub", "future", "travel", "hobby", "wish", "other"] as GoalKind[]).map((k) => {
         const list = open.filter((g) => goalKind(g, wishes) === k);
         const meta = GOAL_KINDS[k];
@@ -265,6 +260,44 @@ function Wins({ list }: { list: Goal[] }) {
           </article>
         );
       })}</div>}
+    </section>
+  );
+}
+
+/* ── the summary at the top: how much is set aside, split by what it's for ── */
+const KIND_COLOR: Record<GoalKind, string> = { emergency: "#d98a6c", ekub: "#c9945a", future: "#e3c07c", travel: "#7fb0c9", hobby: "#b59ad1", wish: "#e8a8a0", other: "#a7b5a0" };
+function SavingsTop({ total, finished }: { total: number; finished: number }) {
+  const { goals, wishes, txns, accounts, me } = useData();
+  const edit = useEdit();
+  const ym = today().slice(0, 7);
+  const byKind = new Map<GoalKind, number>();
+  for (const g of goals.filter((g) => g.status !== "spent")) {
+    const v = toBase(Math.max(0, goalSaved(g, txns, accounts, me)), g.currency, me);
+    if (v > 0) { const k = goalKind(g, wishes); byKind.set(k, (byKind.get(k) ?? 0) + v); }
+  }
+  const parts = [...byKind.entries()].sort((a, b) => b[1] - a[1]);
+  const thisMonth = txns.filter((t) => t.type === "saving" && t.goalId && t.date.startsWith(ym)).reduce((s, t) => {
+    const cur = accounts.find((a) => a.id === t.accountId)?.currency ?? me.base;
+    return s + toBase(t.amount, cur, me);
+  }, 0);
+  const open = goals.filter((g) => g.status === "active").length;
+  return (
+    <section className="sv-top">
+      <div className="sv-total">
+        <small>Set aside in goals</small>
+        <b>{fmt(total, me.base)}</b>
+        <span>{open} goal{open === 1 ? "" : "s"} going{thisMonth > 0 ? <> · <em>+{fmt(thisMonth, me.base)}</em> this month</> : ""}</span>
+      </div>
+      <div className="sv-split">
+        {parts.length ? <>
+          <span className="sv-bar">{parts.map(([k, v]) => <i key={k} style={{ width: `${(v / total) * 100}%`, background: KIND_COLOR[k] }} title={GOAL_KINDS[k].label} />)}</span>
+          <ul>{parts.map(([k, v]) => <li key={k}><i style={{ background: KIND_COLOR[k] }} />{GOAL_KINDS[k].emoji} {GOAL_KINDS[k].label}<b>{fmt(v, me.base, { short: true })}</b></li>)}</ul>
+        </> : <p>Nothing saved yet. Add money to a goal and you'll see it here.</p>}
+      </div>
+      <div className="sv-actions">
+        <button className="btn sv-add" onClick={() => edit({ kind: "txn", type: "saving" })}><Icon name="plus" size={16} /> Add money</button>
+        {finished > 0 && <button className="btn sv-wins" onClick={() => document.getElementById("wins")?.scrollIntoView({ behavior: "smooth" })}>🏆 {finished} finished</button>}
+      </div>
     </section>
   );
 }

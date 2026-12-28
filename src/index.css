@@ -905,3 +905,29 @@ h1 { color: var(--forest); }
 .win-tag.spent { background: #efe3d2; color: #7a5532; }
 .win-btns { display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 860px) { .win { flex-wrap: wrap; } .win-btns { flex-direction: row; width: 100%; justify-content: flex-end; } }
+
+/* savings summary */
+.sv-top { display: grid; grid-template-columns: auto 1fr auto; gap: 28px; align-items: center; margin-bottom: 18px; padding: 22px 26px; border-radius: 24px; background: linear-gradient(135deg, var(--forest), #31503f); color: var(--cream); box-shadow: 0 10px 30px rgba(31, 58, 44, .18); }
+.sv-total { display: flex; flex-direction: column; gap: 2px; }
+.sv-total small { color: var(--sand); font-weight: 650; font-size: 13px; }
+.sv-total b { font: 400 36px var(--serif); line-height: 1.1; }
+.sv-total span { font-size: 13px; color: var(--sage); }
+.sv-total em { font-style: normal; color: #cfe3c0; font-weight: 700; }
+.sv-split { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.sv-split p { margin: 0; color: var(--sage); font-size: 14px; }
+.sv-bar { display: flex; height: 10px; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,.12); gap: 2px; }
+.sv-bar i { display: block; height: 100%; min-width: 6px; }
+.sv-split ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: #e9dcc6; }
+.sv-split li { display: flex; align-items: center; gap: 6px; }
+.sv-split li i { width: 8px; height: 8px; border-radius: 50%; }
+.sv-split li b { font-weight: 700; color: #fff; margin-left: 2px; }
+.sv-actions { display: flex; flex-direction: column; gap: 8px; }
+.sv-add { background: var(--terra); color: #fff; border: 0; }
+.sv-add:hover { background: var(--terra-2); }
+.sv-wins { background: rgba(255,255,255,.1); color: var(--cream); border: 1px solid rgba(255,255,255,.18); }
+@media (max-width: 860px) {
+  .sv-top { grid-template-columns: 1fr; gap: 16px; padding: 18px; }
+  .sv-total b { font-size: 30px; }
+  .sv-actions { flex-direction: row; }
+  .sv-actions .btn { flex: 1; justify-content: center; }
+}
