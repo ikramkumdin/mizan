@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useData } from "../store";
 import { useEdit } from "../forms";
 import { Icon } from "../ui";
-import { AREAS, catEmoji, nowIso, today, uid, type Focus, type Txn } from "../types";
+import { AREAS, SHOP_KINDS, catEmoji, nowIso, today, uid, type Focus, type Txn } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
 import { billDueOn, billPaid, dayTotals, fmt, monthTotals, txnCur } from "../lib/money";
 import { fmtDay, fmtTime, relDay } from "../lib/dates";
@@ -89,9 +89,10 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
 }
 
 export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
-  const { plans, put, txns, bills, accounts, goals, me, sources } = useData();
+  const { plans, put, txns, bills, accounts, goals, me, sources, lists } = useData();
   const edit = useEdit();
   const list = plansOn(plans, day);
+  const shops = lists.filter((l) => l.needBy === day && !(l.items.length && l.items.every((i) => i.done)));
   const done = list.filter((p) => isDoneOn(p, day)).length;
   const dayTx = txns.filter((t) => t.date === day).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const due = bills.filter((b) => billDueOn(b, day));
@@ -137,6 +138,19 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
           </ul>
         ) : <p className="muted">Nothing planned yet. Tap “Plan” to add work, family, health or anything else.</p>}
       </div>
+
+      {shops.length > 0 && (
+        <div className="dp-sec">
+          <div className="dp-sec-head"><h3>Shopping</h3><a className="more" href="#/lists">All lists <Icon name="arrow" size={14} /></a></div>
+          <ul className="dp-shop">
+            {shops.map((l) => (
+              <li key={l.id}><a href="#/lists" style={{ ["--k" as string]: SHOP_KINDS[l.kind ?? "other"].color }}>
+                <span>{l.emoji}</span><b>{l.name}</b><small>{l.items.filter((i) => i.done).length}/{l.items.length} bought{l.forWho && l.forWho !== "Me" ? ` · for ${l.forWho}` : ""}</small>
+              </a></li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="dp-sec">
         <div className="dp-sec-head">

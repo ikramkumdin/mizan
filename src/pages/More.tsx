@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useData } from "../store";
-import { useEdit } from "../forms";
 import { hasFirebase } from "../firebase";
-import { Bar, Empty, Icon, Logo, Mark } from "../ui";
-import { AREAS, CURRENCIES, catEmoji, nowIso, today, uid, type Area, type Currency, type ShopList } from "../types";
+import { Empty, Icon, Logo, Mark } from "../ui";
+import { AREAS, CURRENCIES, catEmoji, nowIso, today, type Area } from "../types";
 import { fmt, monthTotals, txnCur } from "../lib/money";
 import { isDoneOn, plansOn } from "../lib/plans";
 import { addMonths, daysInMonth, fmtMonth } from "../lib/dates";
@@ -12,7 +11,7 @@ export function MoreMenu() {
   const { user, me, mode } = useData();
   const items: [string, string, string, string][] = [
     ["chart", "Reports", "Trends, categories, savings rate", "#/reports"],
-    ["list", "Shopping lists", "Things you need, with prices", "#/lists"],
+    ["list", "Shopping", "Lists by date, type and who they're for", "#/lists"],
     ["heart", "Wishlist", "Things you want, and saving for them", "#/wishlist"],
     ["up", "Income", "Your jobs, paydays and saving plan", "#/money/income"],
     ["bill", "Bills", "Rent, internet, subscriptions", "#/money/bills"],
@@ -117,59 +116,6 @@ export function Reports({ ym }: { ym: string }) {
   );
 }
 const diff = (a: number, b: number) => (!b ? "" : `${a >= b ? "▲" : "▼"} ${Math.abs(Math.round(((a - b) / b) * 100))}% vs last month`);
-
-/* ── shopping lists ── */
-export function Lists() {
-  const { lists, put, del, me } = useData();
-  const [name, setName] = useState("");
-  return (
-    <div className="lists">
-      <header className="page-head"><div><h1>Shopping lists</h1><p>Things you need, with what you expect to pay and what you paid.</p></div></header>
-      <form className="new-list card" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; put("lists", { id: uid("l_"), name: name.trim(), emoji: "🛒", items: [], createdAt: nowIso() }); setName(""); }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New list, e.g. Groceries, Eid, New flat" aria-label="New list name" />
-        <button className="btn primary">Create</button>
-      </form>
-      <div className="list-grid">
-        {lists.map((l) => <ListCard key={l.id} l={l} save={(x) => put("lists", x)} remove={() => confirm(`Delete "${l.name}"?`) && del("lists", l.id)} base={me.base} />)}
-      </div>
-      {!lists.length && <Empty icon="list">No lists yet.</Empty>}
-    </div>
-  );
-}
-function ListCard({ l, save, remove, base }: { l: ShopList; save: (l: ShopList) => void; remove: () => void; base: Currency }) {
-  const [item, setItem] = useState("");
-  const [price, setPrice] = useState("");
-  const edit = useEdit();
-  const est = l.items.reduce((a, i) => a + (i.est ?? 0), 0);
-  const paid = l.items.filter((i) => i.done).reduce((a, i) => a + (i.actual ?? i.est ?? 0), 0);
-  const setI = (id: string, p: Partial<ShopList["items"][number]>) => save({ ...l, items: l.items.map((i) => (i.id === id ? { ...i, ...p } : i)) });
-  return (
-    <section className="card shop">
-      <div className="card-head">
-        <h2>{l.emoji} {l.name}</h2>
-        <button className="icon-btn" aria-label={`Delete ${l.name}`} onClick={remove}><Icon name="trash" size={17} /></button>
-      </div>
-      <p className="muted small">Expected {fmt(est, base)} · bought so far {fmt(paid, base)}{l.budget ? ` · budget ${fmt(l.budget, base)}` : ""}</p>
-      {l.budget ? <Bar value={(est / l.budget) * 100} tone={est > l.budget ? "over" : "good"} /> : null}
-      <ul className="shop-items">
-        {l.items.map((i) => (
-          <li key={i.id} className={i.done ? "done" : ""}>
-            <button type="button" className={`tick ${i.done ? "on" : ""}`} aria-pressed={i.done} aria-label={`${i.done ? "Not bought" : "Bought"}: ${i.name}`} onClick={() => setI(i.id, { done: !i.done })}>{i.done && <Icon name="check" size={14} />}</button>
-            <span className="si-name">{i.name}</span>
-            <input className="si-price" inputMode="decimal" aria-label={`Price paid for ${i.name}`} placeholder={i.est ? String(i.est) : "Price"} value={i.actual ?? ""} onChange={(e) => setI(i.id, { actual: Number(e.target.value) || undefined })} />
-            <button className="icon-btn xs" aria-label={`Remove ${i.name}`} onClick={() => save({ ...l, items: l.items.filter((x) => x.id !== i.id) })}><Icon name="x" size={14} /></button>
-          </li>
-        ))}
-      </ul>
-      <form className="shop-add" onSubmit={(e) => { e.preventDefault(); if (!item.trim()) return; save({ ...l, items: [...l.items, { id: uid("i"), name: item.trim(), est: Number(price) || undefined, done: false }] }); setItem(""); setPrice(""); }}>
-        <input value={item} onChange={(e) => setItem(e.target.value)} placeholder="Add item" aria-label="Item" />
-        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Est. price" inputMode="decimal" aria-label="Estimated price" />
-        <button className="btn soft sm">Add</button>
-      </form>
-      {paid > 0 && <button className="btn ghost sm" onClick={() => edit({ kind: "txn", type: "expense", date: today(), preset: { amount: paid, category: "Groceries", note: l.name } })}>Record {fmt(paid, base)} as an expense</button>}
-    </section>
-  );
-}
 
 /* ── settings ── */
 export function Settings() {

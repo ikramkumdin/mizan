@@ -117,7 +117,27 @@ export type Bill = {
   createdAt: string;
 };
 
-export type ShopList = { id: string; name: string; emoji: string; budget?: number; items: { id: string; name: string; est?: number; actual?: number; done: boolean }[]; createdAt: string };
+export type ShopKind = "groceries" | "clothes" | "gift" | "home" | "electronics" | "beauty" | "health" | "school" | "event" | "other";
+export const SHOP_KINDS: Record<ShopKind, { label: string; emoji: string; color: string }> = {
+  groceries: { label: "Groceries", emoji: "🧺", color: "#6f8f5f" },
+  clothes: { label: "Clothes", emoji: "👗", color: "#b5608a" },
+  gift: { label: "Gift", emoji: "🎁", color: "#c0573f" },
+  home: { label: "Home", emoji: "🏠", color: "#8a7f6f" },
+  electronics: { label: "Electronics", emoji: "💻", color: "#3f6b8a" },
+  beauty: { label: "Beauty & care", emoji: "💄", color: "#c27a9b" },
+  health: { label: "Health", emoji: "💊", color: "#3f8a7d" },
+  school: { label: "School & kids", emoji: "🎒", color: "#c79a3a" },
+  event: { label: "Event", emoji: "🎉", color: "#7a6aa6" },
+  other: { label: "Other", emoji: "🛍️", color: "#a07a52" },
+};
+export type ShopItem = { id: string; name: string; est?: number; actual?: number; qty?: string; done: boolean };
+export type ShopList = {
+  id: string; name: string; emoji: string; budget?: number; items: ShopItem[]; createdAt: string;
+  kind?: ShopKind; // what it's for
+  forWho?: string; // "Me", "Family", a name
+  needBy?: string; // YYYY-MM-DD
+  note?: string;
+};
 
 export type Settings = { id: "me"; name?: string; base: Currency; rates: Partial<Record<Currency, number>>; seeded?: boolean; weekStart: 0 | 1 };
 

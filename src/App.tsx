@@ -8,7 +8,8 @@ import Overview from "./pages/Overview";
 import Calendar from "./pages/Calendar";
 import Money from "./pages/Money";
 import Savings from "./pages/Savings";
-import { Lists, MoreMenu, Reports, Settings, SignIn } from "./pages/More";
+import { MoreMenu, Reports, Settings, SignIn } from "./pages/More";
+import Shopping from "./pages/Shopping";
 
 const NAV: [string, string, string, string][] = [
   ["home", "Overview", "overview", "#/"],
@@ -18,7 +19,7 @@ const NAV: [string, string, string, string][] = [
 ];
 const MORE: [string, string, string, string][] = [
   ["reports", "Reports", "chart", "#/reports"],
-  ["lists", "Shopping lists", "list", "#/lists"],
+  ["lists", "Shopping", "list", "#/lists"],
   ["wishlist", "Wishlist", "heart", "#/wishlist"],
   ["settings", "Settings", "gear", "#/settings"],
 ];
@@ -44,7 +45,7 @@ function Shell() {
   else if (page === "savings") body = <Savings />;
   else if (page === "wishlist") body = <Savings show="wishes" />;
   else if (page === "reports") body = <Reports ym={isMonth(r[1]) ? r[1] : t.slice(0, 7)} />;
-  else if (page === "lists") body = <Lists />;
+  else if (page === "lists") body = <Shopping />;
   else if (page === "settings") body = <Settings />;
   else if (page === "more") body = <MoreMenu />;
   else body = <Overview />;

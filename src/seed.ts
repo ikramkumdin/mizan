@@ -113,8 +113,17 @@ export function demoData(): Out {
   F("week", wk, "3 runs");
   F("day", at(0), "Finish module 4 before dinner");
 
+  const more: ShopList[] = [
+    { id: "l_eid", name: "Clothes for the holiday", emoji: "👗", kind: "clothes", forWho: "Me", needBy: at(10), budget: 6000, createdAt: c,
+      items: [{ id: uid("i"), name: "White shirt", est: 1800, done: false }, { id: uid("i"), name: "Shoes", est: 3500, done: false }] },
+    { id: "l_hana", name: "Birthday gift for Hana", emoji: "🎁", kind: "gift", forWho: "Hana", needBy: at(4), budget: 3000, createdAt: c,
+      items: [{ id: uid("i"), name: "Book: Atomic Habits", est: 900, done: true, actual: 850 }, { id: uid("i"), name: "Flowers", est: 600, done: false }, { id: uid("i"), name: "Card", est: 100, done: false }] },
+    { id: "l_home", name: "New lamp and curtains", emoji: "🏠", kind: "home", forWho: "Family", needBy: at(25), createdAt: c,
+      items: [{ id: uid("i"), name: "Floor lamp", est: 4200, done: false }, { id: uid("i"), name: "Curtains (2)", est: 3800, done: false }] },
+  ];
+  more.forEach((l) => add("lists", l));
   const list: ShopList = {
-    id: "l_groceries", name: "Groceries", emoji: "🧺", budget: 2500, createdAt: c,
+    id: "l_groceries", name: "Groceries", emoji: "🧺", kind: "groceries", forWho: "Family", needBy: at(1), budget: 2500, createdAt: c,
     items: [
       { id: uid("i"), name: "Teff (5 kg)", est: 650, done: false },
       { id: uid("i"), name: "Onions & tomatoes", est: 250, done: true, actual: 230 },
