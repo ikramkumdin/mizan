@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useData } from "../store";
+import { rounds } from "../lib/ekub";
 import { go } from "../router";
 import { Bar, Empty, Icon } from "../ui";
 import { nowIso, today, uid, type MonthPlan as MP } from "../types";
@@ -63,7 +64,8 @@ function PlanEditor({ ym, plan, done }: { ym: string; plan?: MP; done: () => voi
       const left = Math.max(0, g.target - goalSaved(g, txns, accounts, me));
       const need = perMonth(left, g.targetDate, `${ym}-01`);
       void need;
-      return { goalId: g.id, amount: Math.round(fromPlans[g.id] ?? 0) };
+      const ekubRounds = g.ekub ? rounds(g).filter((d) => d.startsWith(ym)).length * g.ekub.amount : 0; // ekub payments due this month
+      return { goalId: g.id, amount: Math.round(Math.max(fromPlans[g.id] ?? 0, ekubRounds)) };
     });
     return { id: ym, income, saves, big: [], createdAt: nowIso(), updatedAt: nowIso() };
   }, [plan, ym, sources, goals, txns, accounts, me, active]);

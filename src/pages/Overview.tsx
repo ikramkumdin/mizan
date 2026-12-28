@@ -1,4 +1,5 @@
 import { useData } from "../store";
+import { ekubOwed, ekubState } from "../lib/ekub";
 import { useEdit } from "../forms";
 import { go } from "../router";
 import { Bar, Empty, Icon, Ring, Scale } from "../ui";
@@ -23,8 +24,9 @@ export default function Overview() {
   const bal = balances(accounts, txns, goals);
   const held = heldInAccounts(goals, txns, accounts, me);
   const cash = accounts.filter((a) => !a.archived).reduce((s, a) => s + toBase((bal[a.id] ?? 0) - (held[a.id] ?? 0), a.currency, me), 0);
-  const inGoals = goals.filter((g) => g.status !== "spent").reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
-  const { owe, owed } = debtTotals(debts, txns, me);
+  const inGoals = goals.filter((g) => g.status !== "spent").reduce((s, g) => s + toBase(Math.max(0, goalSaved(g, txns, accounts, me)), g.currency, me), 0);
+  const { owed } = debtTotals(debts, txns, me);
+  const owe = debtTotals(debts, txns, me).owe + ekubOwed(goals, txns, accounts, me); // rounds still to pay after your ekub turn count too
   const todays = plansOn(plans, t);
   const doneToday = todays.filter((p) => isDoneOn(p, t)).length;
   const week = weekDays(t, me.weekStart);
@@ -172,11 +174,11 @@ export default function Overview() {
             <a href="#/savings" className="more">Savings <Icon name="arrow" size={14} /></a>
           </div>
           {topGoals.map((g) => {
-            const s = goalSaved(g, txns, accounts, me);
+            const s = g.ekub ? ekubState(g, txns, accounts, me).paid : goalSaved(g, txns, accounts, me);
             return (
               <button key={g.id} className="ov-goal" onClick={() => go("savings")}>
                 <span className="g-emoji">{g.emoji}</span>
-                <span className="ov-goal-main"><b>{g.name}</b><Bar value={(s / g.target) * 100} /><small>{fmt(s, g.currency)} of {fmt(g.target, g.currency)}</small></span>
+                <span className="ov-goal-main"><b>{g.name}</b><Bar value={(s / g.target) * 100} /><small>{g.ekub ? "Paid in " : ""}{fmt(s, g.currency)} of {fmt(g.target, g.currency)}</small></span>
               </button>
             );
           })}

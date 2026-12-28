@@ -31,6 +31,8 @@ export function demoData(): Out {
     { id: "g_emergency", kind: "emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", accountId: "a_cbe", status: "active", createdAt: c },
     { id: "g_japan", kind: "other", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
   ];
+  goals.push({ id: "g_ekub", kind: "ekub", name: "Office ekub", emoji: "👥", target: 60000, currency: "ETB", status: "active", createdAt: c,
+    ekub: { amount: 5000, every: "month", start: dom(10, -3), members: 12, turn: dom(10, 2), payFrom: "a_cbe" }, targetDate: dom(10, 8) });
   goals.forEach((g) => add("goals", g));
 
   const wishes: Wish[] = [
@@ -50,6 +52,7 @@ export function demoData(): Out {
     { id: "s_free", name: "Freelance", emoji: "🧑‍💻", amount: 300, currency: "USD", every: "irregular", accountId: "a_usd", active: true, createdAt: c, plan: [] },
   ];
   sources.forEach((x) => add("sources", x));
+  for (const m of [-3, -2, -1, 0]) add("txns", { id: uid("t_"), type: "saving", amount: 5000, category: "Ekub", date: dom(10, m), accountId: "a_cbe", goalId: "g_ekub", note: `Office ekub round ${m + 4}`, createdAt: c });
   const debts: Debt[] = [
     { id: "d_dawit", kind: "owe", who: "Dawit", amount: 20000, currency: "ETB", date: at(-40), due: at(12), note: "Laptop repair", createdAt: c },
     { id: "d_hana", kind: "owed", who: "Hana", amount: 6000, currency: "ETB", date: at(-15), due: at(-2), createdAt: c },

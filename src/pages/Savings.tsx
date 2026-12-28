@@ -4,14 +4,15 @@ import { Bar, Empty, Icon, Ring } from "../ui";
 import { GOAL_KINDS, nowIso, today, uid, type Goal, type GoalKind, type Wish } from "../types";
 import { avgMonthlySpend, goalKind } from "../lib/goals";
 import { fmt, goalSaved, perMonth, toBase } from "../lib/money";
-import { fmtDay } from "../lib/dates";
+import { diffDays, fmtDay } from "../lib/dates";
+import { ekubState } from "../lib/ekub";
 
 export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" }) {
   const { goals, wishes, txns, accounts, me, user } = useData();
   const signedIn = !!user;
   const edit = useEdit();
   const active = goals.filter((g) => g.status !== "spent");
-  const total = active.reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
+  const total = active.reduce((s, g) => s + toBase(Math.max(0, goalSaved(g, txns, accounts, me)), g.currency, me), 0);
   const want = wishes.filter((w) => w.status === "want").sort((a, b) => ({ high: 0, medium: 1, low: 2 })[a.priority] - ({ high: 0, medium: 1, low: 2 })[b.priority]);
   const done = wishes.filter((w) => w.status === "bought" || w.status === "completed").sort((a, b) => (b.boughtOn ?? "").localeCompare(a.boughtOn ?? ""));
   const dropped = wishes.filter((w) => w.status === "dropped");
@@ -35,8 +36,9 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
         <div><small>Set aside in goals</small><b>{fmt(total, me.base)}</b></div>
         <button className="btn soft" onClick={() => edit({ kind: "txn", type: "saving" })}>Add money</button>
       </section>
+      {!goals.some((g) => g.ekub && g.status !== "spent") && <button className="ekub-hint" onClick={() => edit({ kind: "goal", goalKind: "ekub" })}>👥 In an ekub? <b>Add it</b> and every round you pay is counted as savings.</button>}
 
-      {(["emergency", "future", "wish", "other"] as GoalKind[]).map((k) => {
+      {(["emergency", "ekub", "future", "wish", "other"] as GoalKind[]).map((k) => {
         const list = active.filter((g) => goalKind(g, wishes) === k);
         const meta = GOAL_KINDS[k];
         const missing = !list.length && (k === "emergency" || k === "future");
@@ -48,7 +50,7 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
               <small>{meta.hint}</small>
             </div>
             <div className="goals">
-              {list.map((g) => <GoalCard key={g.id} g={g} />)}
+              {list.map((g) => (g.ekub ? <EkubCard key={g.id} g={g} /> : <GoalCard key={g.id} g={g} />))}
               {missing && (
                 <button className="goal add suggest-goal" onClick={() => edit({ kind: "goal", goalKind: k })}>
                   <span className="sg-emoji">{meta.emoji}</span>
@@ -176,6 +178,42 @@ function WishCard({ w }: { w: Wish }) {
           <button className="btn ghost sm" onClick={() => put("wishes", { ...w, status: "completed", boughtOn: today() })}><Icon name="check" size={15} /> Completed</button>
           {w.link && <a className="btn ghost sm" href={w.link} target="_blank" rel="noreferrer"><Icon name="link" size={15} /> Link</a>}
         </div>
+      </div>
+    </article>
+  );
+}
+
+function EkubCard({ g }: { g: Goal }) {
+  const { txns, accounts, me, put } = useData();
+  const edit = useEdit();
+  const e = g.ekub!;
+  const st = ekubState(g, txns, accounts, me);
+  const t = today();
+  const turnIn = e.turn ? diffDays(t, e.turn) : undefined;
+  const pct = (st.paid / st.pot) * 100;
+  const round = (n: number) => `${n} of ${e.members}`;
+  return (
+    <article className={`goal ekub ${st.done ? "ready" : ""}`}>
+      <header>
+        <Ring value={pct} size={70} stroke={7}><span className="g-emoji">{g.emoji}</span></Ring>
+        <div>
+          <h3>{g.name}</h3>
+          <p><b>{fmt(st.paid, g.currency)}</b> paid in · pot {fmt(st.pot, g.currency)}</p>
+        </div>
+        <button className="icon-btn" aria-label={`Edit ${g.name}`} onClick={() => edit({ kind: "goal", goal: g })}><Icon name="edit" size={18} /></button>
+      </header>
+      <Bar value={pct} tone={st.done ? "good" : undefined} />
+      <p className="g-meta">{fmt(e.amount, g.currency)} every {e.every} · {round(st.roundsPaid)} rounds paid</p>
+      {st.received ? (
+        <p className="ekub-status got">🎉 You got {fmt(st.got, g.currency)} on {fmtDay(st.gotOn!, { day: "numeric", month: "short", year: "numeric" })}.{st.toPay > 0 ? <> Still to pay the group: <b>{fmt(st.toPay, g.currency)}</b> ({e.members - st.roundsPaid} rounds).</> : " All rounds paid."}</p>
+      ) : (
+        <p className="ekub-status">{e.turn ? (turnIn! >= 0 ? <>Your turn: <b>{fmtDay(e.turn, { day: "numeric", month: "short", year: "numeric" })}</b>{turnIn === 0 ? " (today!)." : ` · in ${turnIn} days.`}</> : <>Your turn was <b>{fmtDay(e.turn, { day: "numeric", month: "short" })}</b>. Did you get it?</>) : "Your turn isn't drawn yet."} You'll get <b>{fmt(st.pot, g.currency)}</b>.</p>
+      )}
+      {st.next && <p className={`ekub-next ${st.late ? "late" : ""}`}>Next payment: round {st.roundsPaid + 1} · {fmtDay(st.next, { day: "numeric", month: "short" })}{st.late ? " · late" : ""}</p>}
+      <div className="g-btns">
+        {st.next && <button className="btn soft sm" onClick={() => edit({ kind: "txn", type: "saving", goalId: g.id, date: st.late ? t : st.next, preset: { amount: e.amount, ...(e.payFrom ? { accountId: e.payFrom } : {}), category: "Ekub", note: `${g.name} round ${st.roundsPaid + 1}` } })}><Icon name="plus" size={15} /> Pay round {st.roundsPaid + 1}</button>}
+        {!st.received && <button className="btn primary sm" onClick={() => edit({ kind: "ekubgot", goal: g, date: e.turn })}>🎉 I got my ekub</button>}
+        {st.done && <button className="btn ghost sm" onClick={() => confirm(`Mark ${g.name} as finished?`) && put("goals", { ...g, status: "spent" })}>Finish</button>}
       </div>
     </article>
   );

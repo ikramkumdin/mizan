@@ -3,6 +3,7 @@ import { useData } from "./store";
 import { Icon, Sheet } from "./ui";
 import { AREAS, CURRENCIES, GOAL_KINDS, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Debt, type Goal, type GoalKind, type IncomeSource, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
 import { balances, debtLeft, fmt, goalSaved, rate } from "./lib/money";
+import { ekubState, rounds } from "./lib/ekub";
 import { planSplit } from "./lib/income";
 import { photoToDataUrl } from "./lib/image";
 import { avgMonthlySpend } from "./lib/goals";
@@ -19,6 +20,7 @@ export type Edit =
   | { kind: "source"; source?: IncomeSource }
   | { kind: "debt"; debt?: Debt; debtKind?: Debt["kind"] }
   | { kind: "debtpay"; debt: Debt }
+  | { kind: "ekubgot"; goal: Goal; date?: string }
   | { kind: "quick"; date?: string };
 
 const EditCtx = createContext<(e: Edit | null) => void>(() => {});
@@ -40,6 +42,7 @@ export function EditProvider({ children }: { children: ReactNode }) {
       {e?.kind === "source" && <SourceForm {...e} close={close} />}
       {e?.kind === "debt" && <DebtForm {...e} close={close} open={setE} />}
       {e?.kind === "debtpay" && <DebtPay debt={e.debt} close={close} />}
+      {e?.kind === "ekubgot" && <EkubGot goal={e.goal} date={e.date} close={close} />}
       {e?.kind === "quick" && <Quick date={e.date} open={setE} close={close} />}
     </EditCtx.Provider>
   );
@@ -354,13 +357,24 @@ function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wis
   const avg = avgMonthlySpend(txns, accounts, goals, me, today());
   const inCur = (v: number) => Math.round(v / rate(f.currency, me));
   const freeWishes = wishes.filter((w) => w.status === "want" && (!w.goalId || w.goalId === f.id));
-  const pickKind = (k: GoalKind) => setF((x) => ({ ...x, kind: k, emoji: GOAL_KINDS[k].emoji, name: x.name || (k === "emergency" ? "Emergency fund" : k === "future" ? "Future & retirement" : x.name) }));
+  const pickKind = (k: GoalKind) => setF((x) => ({ ...x, kind: k, emoji: GOAL_KINDS[k].emoji, name: x.name || (k === "emergency" ? "Emergency fund" : k === "future" ? "Future & retirement" : k === "ekub" ? "Ekub" : x.name) }));
+  const isEkub = f.kind === "ekub";
+  const [ek, setEk] = useState({ amount: f.ekub?.amount ? String(f.ekub.amount) : "", every: f.ekub?.every ?? "month", start: f.ekub?.start ?? today(), members: f.ekub?.members ? String(f.ekub.members) : "", turn: f.ekub?.turn ?? "", payFrom: f.ekub?.payFrom ?? "" });
+  const ekPot = num(ek.amount) * num(ek.members);
   return (
-    <Sheet title={goal ? "Edit goal" : wish ? `Save for ${wish.name}` : "New savings goal"} onClose={close}>
+    <Sheet title={goal ? (isEkub ? "Edit ekub" : "Edit goal") : wish ? `Save for ${wish.name}` : isEkub ? "New ekub" : "New savings goal"} onClose={close}>
       <form className="form" onSubmit={async (e) => {
         e.preventDefault();
+        if (isEkub) {
+          const amount = num(ek.amount), members = Math.round(num(ek.members));
+          if (!f.name.trim() || !amount || members < 2) return;
+          const ekub = { amount, every: ek.every as "week" | "month", start: ek.start, members, turn: ek.turn || undefined, payFrom: ek.payFrom || undefined };
+          const g = { ...f, name: f.name.trim(), target: amount * members, ekub };
+          await put("goals", { ...g, targetDate: rounds(g).at(-1) });
+          close(); return;
+        }
         const t = num(target); if (!f.name.trim() || !t) return;
-        await put("goals", { ...f, name: f.name.trim(), target: t, targetDate: f.targetDate || undefined });
+        await put("goals", { ...f, name: f.name.trim(), target: t, targetDate: f.targetDate || undefined, ekub: undefined });
         // link (or unlink) a wish
         for (const w of wishes.filter((w) => w.goalId === f.id && w.id !== wishId)) await put("wishes", { ...w, goalId: undefined });
         const w = wishes.find((x) => x.id === wishId);
@@ -388,6 +402,34 @@ function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wis
           <span className="chips emoji">{GOAL_EMOJI.map((em) => <button type="button" key={em} className={`chip ${f.emoji === em ? "on" : ""}`} aria-pressed={f.emoji === em} onClick={() => set("emoji", em)}>{em}</button>)}</span>
         </fieldset>
         <label className="f">Name<input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Emergency fund" required /></label>
+        {isEkub && (
+          <div className="ekub-fields">
+            <div className="row2">
+              <label className="f">You pay each round<input inputMode="decimal" value={ek.amount} onChange={(e) => setEk({ ...ek, amount: e.target.value })} placeholder="e.g. 5000" required /></label>
+              <label className="f">Currency
+                <select value={f.currency} onChange={(e) => setF((x) => ({ ...x, currency: e.target.value as Currency, accountId: undefined }))} disabled={used}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+              </label>
+            </div>
+            <div className="row2">
+              <label className="f">Every
+                <select value={ek.every} onChange={(e) => setEk({ ...ek, every: e.target.value as "week" | "month" })}><option value="month">Month</option><option value="week">Week</option></select>
+              </label>
+              <label className="f">Members (rounds)<input inputMode="numeric" value={ek.members} onChange={(e) => setEk({ ...ek, members: e.target.value })} placeholder="e.g. 12" required /></label>
+            </div>
+            <div className="row2">
+              <label className="f">First round<input type="date" value={ek.start} onChange={(e) => setEk({ ...ek, start: e.target.value })} required /></label>
+              <label className="f">My turn<input type="date" value={ek.turn} onChange={(e) => setEk({ ...ek, turn: e.target.value })} /><small className="muted">Leave empty if it's drawn by lottery.</small></label>
+            </div>
+            <label className="f">I pay from
+              <select value={ek.payFrom} onChange={(e) => setEk({ ...ek, payFrom: e.target.value })}>
+                <option value="">Choose when I pay</option>
+                {accounts.filter((a) => !a.archived && a.currency === f.currency).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+              </select>
+            </label>
+            {ekPot > 0 && <p className="suggest">On your turn you get <b>{fmt(ekPot, f.currency)}</b> ({fmt(num(ek.amount), f.currency)} × {num(ek.members)}). Every round you pay is saved here until then.</p>}
+          </div>
+        )}
+        {!isEkub && <>
         <div className="row2">
           <label className="f">Target<input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} required /></label>
           <label className="f">Currency
@@ -413,6 +455,7 @@ function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wis
           </div>
         )}
         <label className="f">Reach it by<input type="date" value={f.targetDate ?? ""} onChange={(e) => set("targetDate", e.target.value)} /></label>
+        </>}
         <Foot onDelete={goal ? async () => {
           if (used && !confirm(`"${goal.name}" has savings in it. Deleting the goal also deletes those saving entries, and the money goes back to your accounts. Continue?`)) return;
           if (!used && !confirm(`Delete "${goal.name}"?`)) return;
@@ -790,6 +833,56 @@ function DebtPay({ debt, close }: { debt: Debt; close: () => void }) {
           <label className="f">Day<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         </div>
         <Foot label={owe ? "Record payment" : "Record it"} />
+      </form>
+    </Sheet>
+  );
+}
+
+
+/* ── ekub: your turn ── */
+function EkubGot({ goal, date, close }: { goal: Goal; date?: string; close: () => void }) {
+  const { putMany, accounts, goals, txns, me } = useData();
+  const st = ekubState(goal, txns, accounts, me);
+  const sameCur = accounts.filter((a) => !a.archived && a.currency === goal.currency);
+  const [amt, setAmt] = useState(String(st.pot));
+  const [acc, setAcc] = useState(goal.ekub?.payFrom ?? sameCur[0]?.id ?? "");
+  const [day, setDay] = useState(date && date <= today() ? date : today());
+  const targets = goals.filter((g) => g.status === "active" && !g.ekub && g.currency === goal.currency);
+  const [to, setTo] = useState("");
+  const [saveAmt, setSaveAmt] = useState(String(st.pot));
+  const left = Math.max(0, st.pot - st.paid);
+  return (
+    <Sheet title={`🎉 Your ${goal.name} turn`} onClose={close}>
+      <form className="form" onSubmit={async (e) => {
+        e.preventDefault();
+        const amount = num(amt); if (!amount || !acc) return;
+        const ops: { col: "txns"; d: never }[] = [
+          { col: "txns", d: { id: uid("t_"), type: "income", goalId: goal.id, amount, accountId: acc, category: "Ekub", date: day, note: `My ${goal.name} turn`, createdAt: nowIso() } as never },
+        ];
+        const keep = Math.min(num(saveAmt), amount);
+        if (to && keep > 0) ops.push({ col: "txns", d: { id: uid("t_"), type: "saving", goalId: to, amount: keep, accountId: acc, category: "Savings", date: day, note: `From my ${goal.name}`, createdAt: nowIso() } as never });
+        await putMany(ops);
+        close();
+      }}>
+        <p className="muted">{left > 0 ? `You've paid ${fmt(st.paid, goal.currency)} so far. After you get the pot, the ${fmt(left, goal.currency)} still to pay shows as money you owe the group until the last round.` : `You've paid all ${goal.ekub!.members} rounds.`}</p>
+        <label className="f big-amount">You got<span className="amount-in"><input inputMode="decimal" value={amt} onChange={(e) => { setAmt(e.target.value); setSaveAmt(e.target.value); }} required /><em>{goal.currency}</em></span></label>
+        <div className="row2">
+          <label className="f">Into
+            <select value={acc} onChange={(e) => setAcc(e.target.value)} required>
+              {sameCur.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+            </select>
+          </label>
+          <label className="f">Day<input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        </div>
+        <label className="f">Keep it as savings
+          <select value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="">No, I'll use it</option>
+            {targets.map((g) => <option key={g.id} value={g.id}>{g.emoji} Save it toward {g.name}</option>)}
+          </select>
+          <small className="muted">The pot is money you saved. Put it toward a goal so it doesn't get spent by accident.</small>
+        </label>
+        {to && <label className="f">How much to save<input inputMode="decimal" value={saveAmt} onChange={(e) => setSaveAmt(e.target.value)} /></label>}
+        <Foot label="Record it" />
       </form>
     </Sheet>
   );

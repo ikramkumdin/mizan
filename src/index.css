@@ -877,3 +877,17 @@ h1 { color: var(--forest); }
 .bal-worth a small { font-size: 12px; color: var(--sage); }
 .bal-worth a b { font: 400 20px var(--serif); }
 .shared-note { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--forest); }
+
+/* ekub */
+.ekub-hint { display: block; width: 100%; margin: -4px 0 16px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 16px; background: transparent; text-align: left; font-size: 14px; color: var(--ink); }
+.ekub-hint b { color: var(--forest); }
+.ekub-status { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: #f6ecdc; }
+.ekub-status.got { background: #e6efe0; }
+.ekub-next { font-size: 13px; font-weight: 600; color: var(--mute); }
+.ekub-next.late { color: var(--neg); }
+.ekub-fields { display: flex; flex-direction: column; gap: 12px; }
+.ekub-fields .suggest { margin: 0; }
+.md-ekub { color: var(--terra, #c18b62); font-style: normal; }
+.bills-due li > span.pay-emoji { flex: none; font-size: 18px; }
+.md-turn { color: #c18b62; font-style: normal; }
+

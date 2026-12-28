@@ -79,9 +79,10 @@ export type IncomeSource = {
 
 export type Budget = { id: string; category: string; amount: number; createdAt: string }; // monthly, in ETB
 
-export type GoalKind = "emergency" | "future" | "wish" | "other";
+export type GoalKind = "emergency" | "ekub" | "future" | "wish" | "other";
 export const GOAL_KINDS: Record<GoalKind, { label: string; emoji: string; hint: string }> = {
   emergency: { label: "Emergency fund", emoji: "🛟", hint: "For the unexpected: job loss, health, repairs." },
+  ekub: { label: "Ekub", emoji: "👥", hint: "Your ekub group: pay every round, and get the whole pot on your turn." },
   future: { label: "Future & retirement", emoji: "🌅", hint: "Long-term money for later in life." },
   wish: { label: "Things I want", emoji: "🎁", hint: "Saving for something on your wishlist." },
   other: { label: "Other goals", emoji: "🎯", hint: "Trips, school fees, a car, anything else." },
@@ -96,8 +97,19 @@ export type Goal = {
   currency: Currency;
   targetDate?: string;
   accountId?: string; // the bank account where this goal's money is kept
+  ekub?: Ekub; // set when this goal is an ekub
   status: "active" | "reached" | "spent";
   createdAt: string;
+};
+
+/** Ekub: a savings group. Everyone pays the same amount each round; each round one member gets the whole pot. */
+export type Ekub = {
+  amount: number; // what you pay each round
+  every: "week" | "month";
+  start: string; // the first round's payment day (later rounds repeat on the same day of the month / weekday)
+  members: number; // rounds = members, so the pot is amount × members
+  turn?: string; // the day you get the pot, if you know it (drawn by lottery otherwise)
+  payFrom?: string; // the account you usually pay from
 };
 
 export type Wish = {

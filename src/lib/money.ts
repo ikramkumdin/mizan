@@ -45,7 +45,7 @@ export function balances(accounts: Account[], txns: Txn[], goals: Goal[] = []) {
 /** how much of each account is set aside for goals kept there */
 export function heldInAccounts(goals: Goal[], txns: Txn[], accounts: Account[], me: Settings) {
   const h: Record<string, number> = {};
-  for (const g of goals) if (g.accountId && g.status !== "spent") h[g.accountId] = (h[g.accountId] ?? 0) + goalSaved(g, txns, accounts, me);
+  for (const g of goals) if (g.accountId && g.status !== "spent") h[g.accountId] = (h[g.accountId] ?? 0) + Math.max(0, goalSaved(g, txns, accounts, me));
   return h;
 }
 

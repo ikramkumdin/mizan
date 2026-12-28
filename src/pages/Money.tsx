@@ -9,6 +9,7 @@ import { addMonths, fmtMonth, relDay } from "../lib/dates";
 import { TxnRow } from "./parts";
 import { IncomeCard } from "./Income";
 import Debts from "./Debts";
+import { ekubOwed } from "../lib/ekub";
 
 type Tab = "activity" | "income" | "accounts" | "budgets" | "bills" | "debts";
 const TABS: [Tab, string][] = [["activity", "Activity"], ["income", "Income"], ["accounts", "Accounts"], ["budgets", "Budgets"], ["bills", "Bills"], ["debts", "Debts"]];
@@ -93,8 +94,9 @@ function Accounts() {
   const live = accounts.filter((a) => !a.archived);
   const inAcc = live.reduce((s, a) => s + toBase(bal[a.id] ?? 0, a.currency, me), 0);
   const heldTotal = live.reduce((s, a) => s + toBase(held[a.id] ?? 0, a.currency, me), 0);
-  const looseGoals = goals.filter((g) => g.status !== "spent" && !g.accountId).reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
-  const { owe, owed } = debtTotals(debts, txns, me);
+  const looseGoals = goals.filter((g) => g.status !== "spent" && !g.accountId).reduce((s, g) => s + toBase(Math.max(0, goalSaved(g, txns, accounts, me)), g.currency, me), 0);
+  const { owed } = debtTotals(debts, txns, me);
+  const owe = debtTotals(debts, txns, me).owe + ekubOwed(goals, txns, accounts, me);
   const inGoals = heldTotal + looseGoals;
   const free = inAcc - heldTotal;
   return (

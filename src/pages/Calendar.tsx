@@ -5,6 +5,7 @@ import { Icon } from "../ui";
 import { AREAS, today } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
 import { billDueOn, billPaid, dayTotals, fmt } from "../lib/money";
+import { ekubDueOn } from "../lib/ekub";
 import { addDays, addMonths, dayName, daysInMonth, fmtDay, fmtMonth, fmtTime, monthGrid, weekDays, weekKey } from "../lib/dates";
 import { DayPanel, FocusList, MoneyOverview } from "./parts";
 import { paydayOn } from "../lib/income";
@@ -69,6 +70,7 @@ function MonthView({ day }: { day: string }) {
             const due = bills.filter((b) => billDueOn(b, d));
             const unpaid = due.some((b) => !billPaid(b, d));
             const payday = sources.some((s) => paydayOn(s, d));
+            const ekub = goals.some((g) => ekubDueOn(g, d)), myTurn = goals.some((g) => g.ekub && g.status !== "spent" && g.ekub.turn === d);
             const areas = [...new Set(ps.map((p) => p.area))];
             const allDone = ps.length > 0 && ps.every((p) => isDoneOn(p, d)) && d <= t;
             return (
@@ -90,6 +92,8 @@ function MonthView({ day }: { day: string }) {
                 </span>
                 <span className="md-money" aria-hidden="true">
                   {payday && <i className="md-pay" title="Payday">●</i>}
+                  {ekub && <i className="md-ekub" title="Ekub round">◆</i>}
+                  {myTurn && <i className="md-turn" title="Your ekub turn">★</i>}
                   {due.length > 0 && <i className={`md-bill ${unpaid ? (d < t ? "late" : "due") : "paid"}`}>●</i>}
                   {tot.income > 0 && <b className="pos">+{fmt(tot.income, me.base, { short: true }).replace(" ETB", "")}</b>}
                   {tot.expense > 0 && <b className="neg">−{fmt(tot.expense, me.base, { short: true }).replace(" ETB", "")}</b>}
@@ -102,6 +106,7 @@ function MonthView({ day }: { day: string }) {
           {Object.values(AREAS).slice(0, 6).map((a) => <span key={a.label}><i style={{ background: a.color }} />{a.label}</span>)}
           <span><i className="md-bill due">●</i> Bill due</span>
           <span><i className="md-pay">●</i> Payday</span>
+          {goals.some((g) => g.ekub) && <span><i className="md-ekub">◆</i> Ekub</span>}
         </p>
       </div>
       <div className="month-right">

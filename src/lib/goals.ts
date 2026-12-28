@@ -3,6 +3,7 @@ import { addMonths } from "./dates";
 import { monthTotals } from "./money";
 
 export function goalKind(g: Goal, wishes: Wish[]): GoalKind {
+  if (g.ekub) return "ekub";
   if (g.kind) return g.kind;
   if (wishes.some((w) => w.goalId === g.id)) return "wish";
   if (/emergenc|rainy|safety/i.test(g.name)) return "emergency";

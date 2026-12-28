@@ -6,6 +6,7 @@ import { Icon } from "../ui";
 import { AREAS, SHOP_KINDS, catEmoji, nowIso, today, uid, type Focus, type Txn } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
 import { billDueOn, billPaid, dayTotals, debtLeft, fmt, monthTotals, txnCur } from "../lib/money";
+import { ekubDueOn, ekubState, rounds } from "../lib/ekub";
 import { fmtDay, fmtTime, relDay } from "../lib/dates";
 import { paidAround, paydayOn } from "../lib/income";
 
@@ -99,6 +100,7 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
   const due = bills.filter((b) => billDueOn(b, day));
   const pays = sources.filter((s) => paydayOn(s, day));
   const dueDebts = debts.filter((d) => !d.closed && d.due === day);
+  const ekubs = goals.filter((g) => g.ekub && g.status !== "spent" && (ekubDueOn(g, day) || g.ekub.turn === day));
   const tot = dayTotals(txns, day, accounts, goals, me);
   const t = today();
   return (
@@ -190,6 +192,27 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
                   <Icon name="bill" size={18} />
                   <span><b>{b.name}</b><small>{fmt(b.amount, b.currency)} · {paid ? "paid" : day < t ? "not paid yet" : "due"}</small></span>
                   {paid ? <span className="paid-tag"><Icon name="check" size={14} /> Paid</span> : <button className="btn primary sm" onClick={() => edit({ kind: "txn", type: "expense", billId: b.id, date: t, due: day })}>Pay</button>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {ekubs.length > 0 && (
+          <ul className="bills-due">
+            {ekubs.map((g) => {
+              const st = ekubState(g, txns, accounts, me);
+              const n = rounds(g).indexOf(day) + 1;
+              const paidIt = n > 0 && st.roundsPaid >= n;
+              const turn = g.ekub!.turn === day && !st.received;
+              return (
+                <li key={g.id} className={!paidIt && n > 0 && day < t ? "late" : paidIt ? "paid" : ""}>
+                  <span className="pay-emoji">{turn ? "🎉" : "👥"}</span>
+                  <span>
+                    <b>{turn ? `Your ${g.name} turn` : `${g.name} · round ${n} of ${g.ekub!.members}`}</b>
+                    <small>{turn ? `You get ${fmt(st.pot, g.currency)}` : paidIt ? "Paid ✓" : `Pay ${fmt(g.ekub!.amount, g.currency)}`}</small>
+                  </span>
+                  {turn ? <button className="btn primary sm" onClick={() => edit({ kind: "ekubgot", goal: g, date: day })}>I got it</button>
+                    : n > 0 && !paidIt && <button className="btn primary sm" onClick={() => edit({ kind: "txn", type: "saving", goalId: g.id, date: day, preset: { amount: g.ekub!.amount, ...(g.ekub!.payFrom ? { accountId: g.ekub!.payFrom } : {}), category: "Ekub", note: `${g.name} round ${n}` } })}>Pay</button>}
                 </li>
               );
             })}
