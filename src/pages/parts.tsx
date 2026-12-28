@@ -2,19 +2,26 @@
 import { useState } from "react";
 import { useData } from "../store";
 import { useEdit } from "../forms";
-import { Icon, Ring } from "../ui";
+import { Icon } from "../ui";
 import { AREAS, catEmoji, nowIso, today, uid, type Focus, type Txn } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
-import { billDueOn, billPaid, dayTotals, fmt, txnCur } from "../lib/money";
+import { billDueOn, billPaid, dayTotals, fmt, monthTotals, txnCur } from "../lib/money";
 import { fmtDay, fmtTime, relDay } from "../lib/dates";
+import { paidAround, paydayOn } from "../lib/income";
 
 export function FocusList({ scope, k, title, placeholder }: { scope: Focus["scope"]; k: string; title: string; placeholder: string }) {
   const { focus, put, del } = useData();
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
   const list = focus.filter((f) => f.scope === scope && f.key === k).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const open = adding || scope === "day";
   return (
     <section className={`focus focus-${scope}`}>
-      <h3><Icon name="flag" size={16} /> {title}</h3>
+      <div className="focus-head">
+        <h3><Icon name="flag" size={16} /> {title}</h3>
+        {!open && <button type="button" className="btn primary sm" onClick={() => setAdding(true)}><Icon name="plus" size={15} /> Set goal</button>}
+      </div>
+      {!list.length && !open && <p className="focus-empty">{placeholder}</p>}
       <ul>
         {list.map((f) => (
           <li key={f.id} className={f.done ? "done" : ""}>
@@ -24,10 +31,33 @@ export function FocusList({ scope, k, title, placeholder }: { scope: Focus["scop
           </li>
         ))}
       </ul>
-      <form onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; put("focus", { id: uid("f_"), scope, key: k, text: text.trim(), done: false, createdAt: nowIso() }); setText(""); }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
-        {text.trim() && <button className="btn soft sm">Add</button>}
-      </form>
+      {open && (
+        <form onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; put("focus", { id: uid("f_"), scope, key: k, text: text.trim(), done: false, createdAt: nowIso() }); setText(""); }}>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} autoFocus={adding} onBlur={() => !text && setAdding(false)} />
+          {text.trim() && <button className="btn soft sm">Add</button>}
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** this month's money at a glance, with the latest entries */
+export function MoneyOverview({ ym }: { ym: string }) {
+  const { txns, accounts, goals, me } = useData();
+  const m = monthTotals(txns, ym, accounts, goals, me);
+  const recent = txns.filter((t) => t.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 3);
+  return (
+    <section className="card money-ov">
+      <div className="card-head">
+        <h3>Money overview</h3>
+        <a href={`#/reports/${ym}`} className="more">View report <Icon name="arrow" size={14} /></a>
+      </div>
+      <div className="mo-3">
+        <span><Icon name="wallet" size={22} /><small>Spent</small><b className="neg">{fmt(m.expense, me.base, { short: true })}</b></span>
+        <span><Icon name="up" size={22} /><small>In</small><b className="pos">{fmt(m.income, me.base, { short: true })}</b></span>
+        <span><Icon name="savings" size={22} /><small>Saved</small><b className="sav">{fmt(m.saved, me.base, { short: true })}</b></span>
+      </div>
+      {recent.length > 0 && <ul className="txns">{recent.map((t) => <TxnRow key={t.id} t={t} showDate />)}</ul>}
     </section>
   );
 }
@@ -59,25 +89,27 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
 }
 
 export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
-  const { plans, put, txns, bills, accounts, goals, me } = useData();
+  const { plans, put, txns, bills, accounts, goals, me, sources } = useData();
   const edit = useEdit();
   const list = plansOn(plans, day);
   const done = list.filter((p) => isDoneOn(p, day)).length;
   const dayTx = txns.filter((t) => t.date === day).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const due = bills.filter((b) => billDueOn(b, day));
+  const pays = sources.filter((s) => paydayOn(s, day));
   const tot = dayTotals(txns, day, accounts, goals, me);
   const t = today();
   return (
     <section className={`day-panel ${compact ? "compact" : ""}`} aria-label={fmtDay(day)}>
-      <header className="dp-head">
-        <div>
-          <p className="dp-rel">{relDay(day, t)}</p>
-          <h2>{fmtDay(day)}</h2>
-        </div>
-        {list.length > 0 && <Ring value={(done / list.length) * 100} size={58} stroke={6}><small>{done}/{list.length}</small></Ring>}
-      </header>
-
-      <FocusList scope="day" k={day} title="Today's focus" placeholder={day === t ? "One thing that would make today great" : "Main focus for this day"} />
+      <div className="dp-top">
+        <header className="dp-head">
+          <div>
+            <p className="dp-rel">{relDay(day, t)}</p>
+            <h2>{fmtDay(day)}</h2>
+          </div>
+          {list.length > 0 && <span className="dp-count" aria-label={`${done} of ${list.length} plans done`}>{done}/{list.length}</span>}
+        </header>
+        <FocusList scope="day" k={day} title={day === t ? "Today's focus" : "Focus"} placeholder={day === t ? "One thing that would make today great" : "Main focus for this day"} />
+      </div>
 
       <div className="dp-sec">
         <div className="dp-sec-head">
@@ -131,6 +163,20 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
                   <Icon name="bill" size={18} />
                   <span><b>{b.name}</b><small>{fmt(b.amount, b.currency)} · {paid ? "paid" : day < t ? "not paid yet" : "due"}</small></span>
                   {paid ? <span className="paid-tag"><Icon name="check" size={14} /> Paid</span> : <button className="btn primary sm" onClick={() => edit({ kind: "txn", type: "expense", billId: b.id, date: t, due: day })}>Pay</button>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {pays.length > 0 && (
+          <ul className="bills-due paydays">
+            {pays.map((s) => {
+              const got = paidAround(s, txns, day);
+              return (
+                <li key={s.id} className={got ? "paid" : ""}>
+                  <span className="pay-emoji">{s.emoji}</span>
+                  <span><b>Payday · {s.name}</b><small>{fmt(s.amount, s.currency)} · {got ? "received" : day <= t ? "expected" : "coming"}</small></span>
+                  {got ? <span className="paid-tag"><Icon name="check" size={14} /> In</span> : day <= t && <button className="btn primary sm" onClick={() => edit({ kind: "txn", type: "income", date: day, preset: { sourceId: s.id } })}>Record</button>}
                 </li>
               );
             })}

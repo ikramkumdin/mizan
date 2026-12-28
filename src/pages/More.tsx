@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useData } from "../store";
 import { useEdit } from "../forms";
 import { hasFirebase } from "../firebase";
-import { Bar, Empty, Icon, Logo } from "../ui";
+import { Bar, Empty, Icon, Logo, Mark } from "../ui";
 import { AREAS, CURRENCIES, catEmoji, nowIso, today, uid, type Area, type Currency, type ShopList } from "../types";
 import { fmt, monthTotals, txnCur } from "../lib/money";
 import { isDoneOn, plansOn } from "../lib/plans";
@@ -13,6 +13,8 @@ export function MoreMenu() {
   const items: [string, string, string, string][] = [
     ["chart", "Reports", "Trends, categories, savings rate", "#/reports"],
     ["list", "Shopping lists", "Things you need, with prices", "#/lists"],
+    ["heart", "Wishlist", "Things you want, and saving for them", "#/wishlist"],
+    ["up", "Income", "Your jobs, paydays and saving plan", "#/money/income"],
     ["bill", "Bills", "Rent, internet, subscriptions", "#/money/bills"],
     ["wallet", "Accounts", "Cash, bank, mobile money", "#/money/accounts"],
     ["target", "Budgets", "Monthly limits", "#/money/budgets"],
@@ -224,21 +226,63 @@ export function Settings() {
 }
 
 export function SignIn() {
-  const { signIn, authError } = useData();
+  const { signIn, signInEmail, resetPassword, authError } = useData();
+  const [email, setEmail] = useState(false);
+  const [create, setCreate] = useState(false);
+  const [f, setF] = useState({ name: "", email: "", pw: "" });
+  const [msg, setMsg] = useState<{ ok?: boolean; text: string }>();
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg(undefined);
+    const err = await signInEmail(f.email, f.pw, create, f.name);
+    setBusy(false); if (err) setMsg({ text: err });
+  };
+  const FEATURES: [string, string, string][] = [["wallet", "Budget &", "track expenses"], ["target", "Reach your", "savings goals"], ["calendar", "Plan your", "days & weeks"], ["heart", "Wishlist &", "save together"], ["list", "Smart", "shopping lists"]];
   return (
-    <main className="signin">
-      <div className="si-card">
-        <Logo />
+    <main className="signin2">
+      <header className="s2-top"><Logo /></header>
+      <section className="s2-hero">
+        <h1>Plan. Track. <span>Save.</span> Thrive.</h1>
+        <p>A smart financial companion for a balanced and intentional life.</p>
+        <i className="s2-rule" aria-hidden="true" />
+        <img src="/art/signin-hero.jpg" alt="" className="s2-art" />
+      </section>
+      <section className="s2-card" aria-label="Sign in">
+        <Mark size={84} className="s2-mark" />
+        <h2 className="s2-name">MIZAN</h2>
+        <p className="s2-sub"><i /><span lang="am">ሚዛን</span> · <span lang="ar">ميزان</span><i /></p>
         <h1>Your money and your days, in balance.</h1>
-        <p>Plan your days, weeks and months on one calendar. Track what you earn and spend, and save for the things you want.</p>
-        <button className="btn google" onClick={signIn}>
-          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-          Continue with Google
-        </button>
+        <p className="s2-lead">Plan your days, weeks and months on one calendar. Track what you earn and spend, and save for the things you want.</p>
+        {!email ? (
+          <>
+            <button className="btn s2-google" onClick={signIn}>
+              <span className="g-badge"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg></span>
+              Continue with Google <Icon name="arrow" size={18} />
+            </button>
+            <p className="s2-or"><span>or</span></p>
+            <button className="btn s2-email" onClick={() => setEmail(true)}><Icon name="mail" size={20} /> Sign in with Email</button>
+          </>
+        ) : (
+          <form className="s2-form" onSubmit={submit}>
+            {create && <label className="f">Your name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="given-name" /></label>}
+            <label className="f">Email<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" required /></label>
+            <label className="f">Password<input type="password" value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} autoComplete={create ? "new-password" : "current-password"} minLength={6} required /></label>
+            {msg && <p className={msg.ok ? "s2-ok" : "si-err"} role="alert">{msg.text}</p>}
+            <button className="btn primary" disabled={busy}>{busy ? "One moment…" : create ? "Create account" : "Sign in"}</button>
+            <div className="s2-links">
+              <button type="button" className="link" onClick={() => { setCreate(!create); setMsg(undefined); }}>{create ? "I already have an account" : "New here? Create an account"}</button>
+              {!create && <button type="button" className="link" onClick={async () => { if (!f.email) return setMsg({ text: "Type your email first, then tap “Forgot password”." }); const err = await resetPassword(f.email); setMsg(err ? { text: err } : { ok: true, text: `We sent a reset link to ${f.email}.` }); }}>Forgot password?</button>}
+            </div>
+            <button type="button" className="s2-back" onClick={() => { setEmail(false); setMsg(undefined); }}><Icon name="back" size={16} /> Other ways to sign in</button>
+          </form>
+        )}
         {authError && <p className="si-err" role="alert">Sign-in didn't work ({authError}). Try again.</p>}
-        <p className="si-note">Your data is private to your Google account.</p>
-      </div>
-      <p className="si-tag">Spend mindfully · Save purposefully · Live freely</p>
+        <p className="s2-note"><Icon name="shield" size={16} /> Your data is private to your account.</p>
+      </section>
+      <footer className="s2-foot">
+        <ul>{FEATURES.map(([i, a, b]) => <li key={a}><Icon name={i} size={26} /><span>{a}<br />{b}</span></li>)}</ul>
+        <p className="s2-script">Spend mindfully. Save purposefully. Live freely.</p>
+      </footer>
     </main>
   );
 }

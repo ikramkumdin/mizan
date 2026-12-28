@@ -31,6 +31,8 @@ const P: Record<string, ReactNode> = {
   logout: <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />,
   download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  mail: <><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M4 7l8 6 8-6" /></>,
+  shield: <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" />,
   wallet: <><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" /><rect x="4" y="8" width="16" height="11" rx="2.5" /><circle cx="16" cy="13.5" r="1.2" /></>,
 };
 export function Icon({ name, size = 20, className }: { name: string; size?: number; className?: string }) {
@@ -62,10 +64,34 @@ export function Scale({ tilt = 0, size = 40, className }: { tilt?: number; size?
   );
 }
 
-export function Logo({ small }: { small?: boolean }) {
+/** MIZAN mark: a balance scale with rising gold bars between the pans */
+export function Mark({ size = 46, className }: { size?: number; className?: string }) {
   return (
-    <span className={`logo ${small ? "sm" : ""}`}>
-      <Scale size={small ? 30 : 46} />
+    <svg className={className} width={size} height={size * 0.8} viewBox="0 0 80 64" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="2.6">
+        <path d="M40 9v44" />
+        <path d="M10 15h60" />
+        <path d="M17 15l-9 19M17 15l9 19M63 15l-9 19M63 15l9 19" strokeWidth="1.5" />
+        <path d="M30 58h20" strokeWidth="3" />
+      </g>
+      <path d="M40 2.5l3.2 3.5L40 9.5 36.8 6z" fill="var(--gold, #c9945a)" />
+      <circle cx="40" cy="15" r="2.6" fill="currentColor" />
+      <path d="M5 34h24a12 7 0 0 1-24 0zM51 34h24a12 7 0 0 1-24 0z" fill="var(--gold, #c9945a)" />
+      <g fill="var(--gold, #c9945a)">
+        <rect x="30.5" y="46" width="4.6" height="9" rx="1" />
+        <rect x="37.7" y="41" width="4.6" height="14" rx="1" />
+        <rect x="44.9" y="35" width="4.6" height="20" rx="1" />
+      </g>
+      <path d="M27 50l9-7 5 3 10-11" stroke="var(--gold, #c9945a)" strokeWidth="2" />
+      <path d="M47 34.5l4.5.3-.3 4.5" stroke="var(--gold, #c9945a)" strokeWidth="2" />
+    </svg>
+  );
+}
+
+export function Logo({ small, stacked }: { small?: boolean; stacked?: boolean }) {
+  return (
+    <span className={`logo ${small ? "sm" : ""} ${stacked ? "stacked" : ""}`}>
+      <Mark size={small ? 34 : stacked ? 78 : 52} />
       <span className="logo-words">
         <b>MIZAN</b>
         {!small && <small><span lang="am">ሚዛን</span> · <span lang="ar">ميزان</span></small>}

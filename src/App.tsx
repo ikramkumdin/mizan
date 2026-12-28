@@ -19,6 +19,7 @@ const NAV: [string, string, string, string][] = [
 const MORE: [string, string, string, string][] = [
   ["reports", "Reports", "chart", "#/reports"],
   ["lists", "Shopping lists", "list", "#/lists"],
+  ["wishlist", "Wishlist", "heart", "#/wishlist"],
   ["settings", "Settings", "gear", "#/settings"],
 ];
 const isDay = (s?: string) => !!s && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -39,28 +40,30 @@ function Shell() {
   const t = today();
   let body;
   if (page === "plan") body = <Calendar view={(["month", "week", "day"].includes(r[1]) ? r[1] : "month") as "month"} day={isDay(r[2]) ? r[2] : t} />;
-  else if (page === "money") body = <Money tab={(["activity", "accounts", "budgets", "bills"].includes(r[1]) ? r[1] : "activity") as "activity"} ym={isMonth(r[2]) ? r[2] : t.slice(0, 7)} />;
+  else if (page === "money") body = <Money tab={(["activity", "income", "accounts", "budgets", "bills"].includes(r[1]) ? r[1] : "activity") as "activity"} ym={isMonth(r[2]) ? r[2] : t.slice(0, 7)} />;
   else if (page === "savings") body = <Savings />;
+  else if (page === "wishlist") body = <Savings show="wishes" />;
   else if (page === "reports") body = <Reports ym={isMonth(r[1]) ? r[1] : t.slice(0, 7)} />;
   else if (page === "lists") body = <Lists />;
   else if (page === "settings") body = <Settings />;
   else if (page === "more") body = <MoreMenu />;
   else body = <Overview />;
   const on = (k: string) => (k === page || (k === "money" && false) ? "on" : "");
-  const moreOn = ["more", "reports", "lists", "settings"].includes(page);
+  const moreOn = ["more", "reports", "lists", "settings", "wishlist"].includes(page);
   const addDate = page === "plan" && isDay(r[2]) ? r[2] : undefined;
   const initials = (me.name ?? user?.displayName ?? "M").trim()[0]?.toUpperCase();
 
   return (
     <div className="shell">
       <aside className="side">
-        <a href="#/" className="side-brand" aria-label="MIZAN home"><Logo /></a>
-        <button className="btn primary side-add" onClick={() => edit({ kind: "quick", date: addDate })}><Icon name="plus" size={18} /> Add</button>
+        <a href="#/" className="side-brand" aria-label="MIZAN home"><Logo stacked /></a>
+        <button className="btn primary side-add" onClick={() => edit({ kind: "quick", date: addDate })}><Icon name="plus" size={18} /> Add New</button>
         <nav aria-label="Main">
           {NAV.map(([k, l, i, h]) => <a key={k} href={h} className={`nav ${on(k)}`} aria-current={on(k) ? "page" : undefined}><Icon name={i} /> {l}</a>)}
           <span className="nav-sep" />
           {MORE.map(([k, l, i, h]) => <a key={k} href={h} className={`nav ${on(k)}`} aria-current={on(k) ? "page" : undefined}><Icon name={i} /> {l}</a>)}
         </nav>
+        <div className="side-art" aria-hidden="true"><img src="/art/side-castle.jpg" alt="" /></div>
         <p className="side-tag">Spend mindfully.<br />Save purposefully.<br />Live freely.</p>
       </aside>
 
@@ -70,6 +73,8 @@ function Shell() {
       </header>
 
       <main className="main">
+        <div className="top-art" aria-hidden="true" />
+        <a href="#/settings" className="desk-avatar" aria-label="Settings">{user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials}</a>
         {mode === "demo" && (
           <p className="demo-bar"><Icon name="sun" size={16} /> {hasFirebase ? "Demo" : "Demo mode: example data, saved on this device only. Connect Firebase to sync."}</p>
         )}

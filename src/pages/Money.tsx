@@ -7,9 +7,10 @@ import { EXPENSE_CATS, today, type TxnType } from "../types";
 import { balances, billPaid, fmt, goalSaved, monthTotals, toBase, upcomingBills } from "../lib/money";
 import { addMonths, fmtMonth, relDay } from "../lib/dates";
 import { TxnRow } from "./parts";
+import { IncomeCard } from "./Income";
 
-type Tab = "activity" | "accounts" | "budgets" | "bills";
-const TABS: [Tab, string][] = [["activity", "Activity"], ["accounts", "Accounts"], ["budgets", "Budgets"], ["bills", "Bills"]];
+type Tab = "activity" | "income" | "accounts" | "budgets" | "bills";
+const TABS: [Tab, string][] = [["activity", "Activity"], ["income", "Income"], ["accounts", "Accounts"], ["budgets", "Budgets"], ["bills", "Bills"]];
 
 export default function Money({ tab, ym }: { tab: Tab; ym: string }) {
   const { txns, accounts, goals, me } = useData();
@@ -45,6 +46,7 @@ export default function Money({ tab, ym }: { tab: Tab; ym: string }) {
       </nav>
 
       {tab === "activity" && <Activity ym={ym} />}
+      {tab === "income" && <IncomeCard ym={ym} />}
       {tab === "accounts" && <Accounts />}
       {tab === "budgets" && <Budgets ym={ym} byCat={m.byCat} />}
       {tab === "bills" && <Bills />}

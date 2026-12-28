@@ -5,7 +5,7 @@ import { nowIso, today, uid, type Goal, type Wish } from "../types";
 import { fmt, goalSaved, perMonth, toBase } from "../lib/money";
 import { fmtDay } from "../lib/dates";
 
-export default function Savings() {
+export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" }) {
   const { goals, wishes, txns, accounts, me } = useData();
   const edit = useEdit();
   const active = goals.filter((g) => g.status !== "spent");
@@ -16,11 +16,13 @@ export default function Savings() {
     <div className="savings">
       <header className="page-head">
         <div>
-          <h1>Savings & wishes</h1>
-          <p>Turn the things you want into plans you can reach.</p>
+          <h1>{show === "goals" ? "Savings" : "Wishlist"}</h1>
+          <p>{show === "goals" ? "Put money aside for what matters." : "Turn the things you want into plans you can reach."}</p>
         </div>
-        <button className="btn primary" onClick={() => edit({ kind: "goal" })}><Icon name="plus" size={18} /> Goal</button>
+        {show === "goals" ? <button className="btn primary" onClick={() => edit({ kind: "goal" })}><Icon name="plus" size={18} /> Goal</button>
+          : <button className="btn primary" onClick={() => edit({ kind: "wish" })}><Icon name="plus" size={18} /> Wish</button>}
       </header>
+      {show === "goals" ? <>
 
       <section className="save-hero card">
         <Icon name="savings" size={30} />
@@ -34,10 +36,8 @@ export default function Savings() {
         <button className="goal add" onClick={() => edit({ kind: "goal" })}><Icon name="plus" /> New goal<small>Emergency fund, Hajj, a car, school fees…</small></button>
       </div>
 
-      <div className="card-head sec-title">
-        <h2>Wishlist</h2>
-        <button className="btn soft sm" onClick={() => edit({ kind: "wish" })}><Icon name="plus" size={16} /> Wish</button>
-      </div>
+      {want.length > 0 && <p className="sec-title muted">💭 {want.length} thing{want.length > 1 ? "s" : ""} on your <a className="link" href="#/wishlist">wishlist</a>. “Save for this” turns a wish into a goal.</p>}
+      </> : <>
       <div className="wishes">
         {want.map((w) => <WishCard key={w.id} w={w} />)}
       </div>
@@ -48,6 +48,7 @@ export default function Savings() {
           <ul>{bought.map((w) => <li key={w.id}><button onClick={() => edit({ kind: "wish", wish: w })}>✓ {w.name} <small>{fmt(w.price, w.currency)}{w.boughtOn ? ` · ${fmtDay(w.boughtOn, { day: "numeric", month: "short" })}` : ""}</small></button></li>)}</ul>
         </details>
       )}
+      </>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, getRedirectResult, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile, type User } from "firebase/auth";
 import { collection, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from "firebase/firestore";
 import { auth, fs, google, hasFirebase } from "./firebase";
 import { COLS, type Col, type Collections, type Settings } from "./types";
@@ -18,6 +18,8 @@ type Store = Docs & {
   putMany: (docs: { col: Col; d: Collections[Col] }[]) => Promise<void>;
   del: (col: Col, id: string) => Promise<void>;
   signIn: () => Promise<void>;
+  signInEmail: (email: string, password: string, create: boolean, name?: string) => Promise<string | undefined>;
+  resetPassword: (email: string) => Promise<string | undefined>;
   signOutNow: () => Promise<void>;
   authError?: string;
 };
@@ -31,6 +33,18 @@ const readLocal = (): Local => { try { return JSON.parse(localStorage.getItem(KE
 const writeLocal = (l: Local) => { localStorage.setItem(KEY, JSON.stringify(l)); window.dispatchEvent(new Event("mizan-local")); };
 const localDocs = (l: Local) => Object.fromEntries(COLS.map((c) => [c, Object.values(l[c] ?? {})])) as unknown as Docs;
 
+function friendly(code?: string) {
+  switch (code) {
+    case "auth/invalid-credential": case "auth/wrong-password": case "auth/user-not-found": return "That email and password don't match. Try again, or reset your password.";
+    case "auth/email-already-in-use": return "There's already an account with this email. Sign in instead.";
+    case "auth/weak-password": return "Use a password with at least 6 characters.";
+    case "auth/invalid-email": return "That doesn't look like an email address.";
+    case "auth/too-many-requests": return "Too many tries. Wait a few minutes and try again.";
+    case "auth/operation-not-allowed": return "Email sign-in isn't turned on yet in Firebase (Authentication → Sign-in method → Email/Password).";
+    case "auth/network-request-failed": return "No internet connection. Try again when you're online.";
+    default: return `Something went wrong (${code ?? "unknown"}).`;
+  }
+}
 const standalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -105,7 +119,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     };
     const signOutNow = async () => { if (auth) await signOut(auth); };
-    return { put, putMany, del, signIn, signOutNow };
+    const signInEmail = async (email: string, password: string, create: boolean, name?: string) => {
+      if (!auth) return "Sign-in isn't set up yet.";
+      try {
+        if (create) {
+          const c = await createUserWithEmailAndPassword(auth, email.trim(), password);
+          if (name?.trim()) await updateProfile(c.user, { displayName: name.trim() });
+        } else await signInWithEmailAndPassword(auth, email.trim(), password);
+      } catch (e) { return friendly((e as { code?: string }).code); }
+    };
+    const resetPassword = async (email: string) => {
+      if (!auth) return "Sign-in isn't set up yet.";
+      try { await sendPasswordResetEmail(auth, email.trim()); } catch (e) { return friendly((e as { code?: string }).code); }
+    };
+    return { put, putMany, del, signIn, signOutNow, signInEmail, resetPassword };
   }, [user]);
 
   const ready = hasFirebase ? user === null || (!!user && loaded.has("settings") && loaded.size === COLS.length) : loaded.size === COLS.length;

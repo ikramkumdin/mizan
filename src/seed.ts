@@ -1,4 +1,4 @@
-import type { Account, Bill, Budget, Col, Collections, Focus, Goal, Plan, ShopList, Txn, Wish } from "./types";
+import type { Account, Bill, Budget, Col, Collections, Focus, Goal, IncomeSource, Plan, ShopList, Txn, Wish } from "./types";
 import { nowIso, uid, ymd } from "./types";
 
 type Out = { col: Col; d: Collections[Col] }[];
@@ -42,15 +42,24 @@ export function demoData(): Out {
 
   const T = (type: Txn["type"], amount: number, category: string, date: string, accountId: string, more: Partial<Txn> = {}) =>
     add("txns", { id: uid("t_"), type, amount, category, date, accountId, createdAt: c, ...more });
+  const sources: IncomeSource[] = [
+    { id: "s_main", name: "Main job", emoji: "💼", amount: 300, currency: "USD", every: "month", day: 1, accountId: "a_cbe", active: true, createdAt: c,
+      plan: [{ id: "pl1", goalId: "g_mac", mode: "amount", value: 8000 }, { id: "pl2", goalId: "g_emergency", mode: "percent", value: 10 }] },
+    { id: "s_side", name: "Training contract", emoji: "🎓", amount: 12000, currency: "ETB", every: "month", day: 25, accountId: "a_telebirr", active: true, createdAt: c,
+      plan: [{ id: "pl3", goalId: "g_emergency", mode: "percent", value: 20 }] },
+    { id: "s_free", name: "Freelance", emoji: "🧑‍💻", amount: 300, currency: "USD", every: "irregular", accountId: "a_usd", active: true, createdAt: c, plan: [] },
+  ];
+  sources.forEach((x) => add("sources", x));
   for (const m of [-2, -1, 0]) {
-    T("income", 48000, "Salary", dom(1, m), "a_cbe", { note: "Monthly salary" });
+    T("income", 300 * 157, "Salary", dom(1, m), "a_cbe", { note: "Converted from USD", sourceId: "s_main", orig: { amount: 300, currency: "USD" } });
+    if (m < 0) T("income", 12000, "Salary", dom(25, m), "a_telebirr", { sourceId: "s_side" });
     T("expense", 15000, "Rent", dom(5, m), "a_cbe", { billId: "b_rent" });
     T("saving", 8000, "Savings", dom(2, m), "a_cbe", { goalId: "g_mac", note: "Monthly MacBook saving" });
     T("saving", 5000, "Savings", dom(2, m), "a_cbe", { goalId: "g_emergency" });
     T("saving", 50, "Savings", dom(3, m), "a_usd", { goalId: "g_japan" });
     if (m < 0) {
       T("expense", 1500, "Phone & internet", dom(10, m), "a_telebirr", { billId: "b_net" });
-      T("income", 300, "Freelance", dom(18, m), "a_usd", { note: "Terraform review" });
+      T("income", 300, "Freelance", dom(18, m), "a_usd", { note: "Terraform review", sourceId: "s_free" });
     }
   }
   const spend: [string, number, string, number][] = [
@@ -92,6 +101,7 @@ export function demoData(): Out {
   P("Ship MIZAN planner", at(3), "work", { notes: "Calendar, day sheet, money on the calendar." });
   P("Family lunch", at(5), "family", { start: "13:00" });
   P("Weekend hike: Entoto", at(6), "life", { start: "07:00" });
+  P("Plan the trip to Omo Valley", at(9), "travel", { notes: "Book the flight to Jinka, find a guide." });
   P("Renew passport", at(-2), "life", { done: true });
 
   const wk = (() => { const d = new Date(); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${String(Math.ceil(((+t - +y0) / 864e5 + 1) / 7)).padStart(2, "0")}`; })();

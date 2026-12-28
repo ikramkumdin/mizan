@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/dm-serif-display";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/noto-sans-ethiopic";
+import "@fontsource/dancing-script/600.css";
 import "./index.css";
 import App from "./App";
 import { DataProvider } from "./store";

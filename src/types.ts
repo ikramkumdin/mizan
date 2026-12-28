@@ -1,9 +1,10 @@
 // ── MIZAN data model. Every collection lives under users/{uid}/<collection> in Firestore. ──
 
-export type Area = "work" | "life" | "health" | "family" | "learning" | "faith" | "money" | "home";
+export type Area = "work" | "life" | "travel" | "health" | "family" | "learning" | "faith" | "money" | "home";
 export const AREAS: Record<Area, { label: string; emoji: string; color: string }> = {
   work: { label: "Work", emoji: "💼", color: "#3f6b8a" },
   life: { label: "Life", emoji: "🌿", color: "#6f8f5f" },
+  travel: { label: "Travel", emoji: "✈️", color: "#2f8fb3" },
   health: { label: "Health", emoji: "🏃", color: "#c0705a" },
   family: { label: "Family", emoji: "🏡", color: "#c18b62" },
   learning: { label: "Learning", emoji: "📚", color: "#7a6aa6" },
@@ -51,8 +52,26 @@ export type Txn = {
   date: string;
   note?: string;
   goalId?: string; // saving into a goal, or a purchase paid from a goal
+  sourceId?: string; // income: which job or client paid it
+  orig?: { amount: number; currency: Currency }; // income paid in another currency and converted (e.g. USD salary into birr)
   billId?: string;
   wishId?: string;
+  createdAt: string;
+};
+
+/** a job, client or other regular income, with a plan for what to save from each payment */
+export type IncomeSource = {
+  id: string;
+  name: string;
+  emoji: string;
+  amount: number; // expected per payment
+  currency: Currency; // what they pay in (can differ from the account)
+  every: "month" | "twice" | "week" | "irregular";
+  day?: number; // payday for monthly (and the first payday for twice a month)
+  day2?: number; // second payday for twice a month
+  accountId?: string; // where it usually lands
+  plan: { id: string; goalId: string; mode: "percent" | "amount"; value: number }[];
+  active: boolean;
   createdAt: string;
 };
 
@@ -112,10 +131,11 @@ export type Collections = {
   wishes: Wish;
   bills: Bill;
   lists: ShopList;
+  sources: IncomeSource;
   settings: Settings;
 };
 export type Col = keyof Collections;
-export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "settings"];
+export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "sources", "settings"];
 
 export const EXPENSE_CATS: Record<string, string> = {
   Food: "🍲", Groceries: "🧺", Transport: "🚕", Rent: "🏠", Utilities: "💡", "Phone & internet": "📶", Shopping: "🛍️", Health: "🩺",

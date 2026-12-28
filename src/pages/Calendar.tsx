@@ -6,7 +6,8 @@ import { AREAS, today } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
 import { billDueOn, billPaid, dayTotals, fmt } from "../lib/money";
 import { addDays, addMonths, dayName, daysInMonth, fmtDay, fmtMonth, fmtTime, monthGrid, weekDays, weekKey } from "../lib/dates";
-import { DayPanel, FocusList } from "./parts";
+import { DayPanel, FocusList, MoneyOverview } from "./parts";
+import { paydayOn } from "../lib/income";
 
 type View = "month" | "week" | "day";
 
@@ -48,7 +49,7 @@ export default function Calendar({ view, day }: { view: View; day: string }) {
 }
 
 function MonthView({ day }: { day: string }) {
-  const { plans, txns, bills, accounts, goals, me } = useData();
+  const { plans, txns, bills, accounts, goals, me, sources } = useData();
   const ym = day.slice(0, 7);
   const t = today();
   const grid = monthGrid(ym, me.weekStart);
@@ -64,6 +65,7 @@ function MonthView({ day }: { day: string }) {
             const tot = dayTotals(txns, d, accounts, goals, me);
             const due = bills.filter((b) => billDueOn(b, d));
             const unpaid = due.some((b) => !billPaid(b, d));
+            const payday = sources.some((s) => paydayOn(s, d));
             const areas = [...new Set(ps.map((p) => p.area))];
             const allDone = ps.length > 0 && ps.every((p) => isDoneOn(p, d)) && d <= t;
             return (
@@ -84,6 +86,7 @@ function MonthView({ day }: { day: string }) {
                   {ps.length > 3 && <small>+{ps.length - 3} more</small>}
                 </span>
                 <span className="md-money" aria-hidden="true">
+                  {payday && <i className="md-pay" title="Payday">●</i>}
                   {due.length > 0 && <i className={`md-bill ${unpaid ? (d < t ? "late" : "due") : "paid"}`}>●</i>}
                   {tot.income > 0 && <b className="pos">+{fmt(tot.income, me.base, { short: true }).replace(" ETB", "")}</b>}
                   {tot.expense > 0 && <b className="neg">−{fmt(tot.expense, me.base, { short: true }).replace(" ETB", "")}</b>}
@@ -95,9 +98,13 @@ function MonthView({ day }: { day: string }) {
         <p className="legend" aria-hidden="true">
           {Object.values(AREAS).slice(0, 6).map((a) => <span key={a.label}><i style={{ background: a.color }} />{a.label}</span>)}
           <span><i className="md-bill due">●</i> Bill due</span>
+          <span><i className="md-pay">●</i> Payday</span>
         </p>
       </div>
-      <DayPanel day={day} compact />
+      <div className="month-right">
+        <DayPanel day={day} compact />
+        <MoneyOverview ym={ym} />
+      </div>
     </div>
   );
 }
