@@ -95,7 +95,7 @@ export type Wish = {
   currency: Currency;
   priority: "low" | "medium" | "high";
   link?: string;
-  image?: string; // image URL
+  image?: string; // uploaded photo (small JPEG data URL) or an older image address
   note?: string;
   goalId?: string;
   status: "want" | "bought" | "dropped";

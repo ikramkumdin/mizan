@@ -4,6 +4,7 @@ import { Icon, Sheet } from "./ui";
 import { AREAS, CURRENCIES, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Goal, type IncomeSource, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
 import { balances, fmt, goalSaved, rate } from "./lib/money";
 import { planSplit } from "./lib/income";
+import { photoToDataUrl } from "./lib/image";
 import { fmtDay } from "./lib/dates";
 
 export type Edit =
@@ -353,10 +354,11 @@ function WishForm({ wish, close }: { wish?: Wish; close: () => void }) {
   const { put, del } = useData();
   const [f, setF] = useState<Wish>(wish ?? { id: uid("w_"), name: "", price: 0, currency: "ETB", priority: "medium", status: "want", createdAt: nowIso() });
   const [price, setPrice] = useState(f.price ? String(f.price) : "");
+  const [photoBusy, setPhotoBusy] = useState(false);
   const set = <K extends keyof Wish>(k: K, v: Wish[K]) => setF((x) => ({ ...x, [k]: v }));
   return (
     <Sheet title={wish ? "Edit wish" : "Something you want"} onClose={close}>
-      <form className="form" onSubmit={async (e) => { e.preventDefault(); if (!f.name.trim()) return; await put("wishes", { ...f, name: f.name.trim(), price: num(price), link: f.link?.trim() || undefined, image: f.image?.trim() || undefined, note: f.note?.trim() || undefined }); close(); }}>
+      <form className="form" onSubmit={async (e) => { e.preventDefault(); if (!f.name.trim()) return; await put("wishes", { ...f, name: f.name.trim(), price: num(price), link: f.link?.trim() || undefined, image: f.image || undefined, note: f.note?.trim() || undefined }); close(); }}>
         <label className="f">What<input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. New phone" required /></label>
         <div className="row2">
           <label className="f">Price<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" /></label>
@@ -366,7 +368,26 @@ function WishForm({ wish, close }: { wish?: Wish; close: () => void }) {
           <span className="seg">{(["low", "medium", "high"] as const).map((p) => <button type="button" key={p} className={f.priority === p ? "on" : ""} aria-pressed={f.priority === p} onClick={() => set("priority", p)}>{p[0].toUpperCase() + p.slice(1)}</button>)}</span>
         </fieldset>
         <label className="f">Link<input type="url" value={f.link ?? ""} onChange={(e) => set("link", e.target.value)} placeholder="https://…" /></label>
-        <label className="f">Picture link<input type="url" value={f.image ?? ""} onChange={(e) => set("image", e.target.value)} placeholder="Paste an image address (optional)" /></label>
+        <div className="f">
+          <span className="f-label">Photo</span>
+          <div className="wish-photo">
+            {f.image ? <img src={f.image} alt="" referrerPolicy="no-referrer" /> : <span className="wish-photo-empty">🎁</span>}
+            <div className="wish-photo-btns">
+              <label className="btn soft sm">
+                <Icon name="plus" size={15} /> {f.image ? "Change photo" : "Upload a photo"}
+                <input type="file" accept="image/*" hidden onChange={async (e) => {
+                  const file = e.target.files?.[0]; e.target.value = "";
+                  if (!file) return;
+                  setPhotoBusy(true);
+                  try { set("image", await photoToDataUrl(file)); } catch { alert("Couldn't use that photo. Try another one."); }
+                  setPhotoBusy(false);
+                }} />
+              </label>
+              {f.image && <button type="button" className="btn ghost sm" onClick={() => set("image", undefined)}>Remove</button>}
+              {photoBusy && <small className="muted">Preparing photo…</small>}
+            </div>
+          </div>
+        </div>
         <label className="f">Why I want it<textarea rows={2} value={f.note ?? ""} onChange={(e) => set("note", e.target.value)} /></label>
         <Foot onDelete={wish ? async () => { if (confirm(`Delete "${wish.name}"?`)) { await del("wishes", wish.id); close(); } } : undefined} label={wish ? "Save" : "Add to wishlist"} />
       </form>
