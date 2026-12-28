@@ -7,7 +7,8 @@ import { fmt, goalSaved, perMonth, toBase } from "../lib/money";
 import { fmtDay } from "../lib/dates";
 
 export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" }) {
-  const { goals, wishes, txns, accounts, me } = useData();
+  const { goals, wishes, txns, accounts, me, user } = useData();
+  const signedIn = !!user;
   const edit = useEdit();
   const active = goals.filter((g) => g.status !== "spent");
   const total = active.reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
@@ -22,6 +23,7 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
         <div>
           <h1>{show === "goals" ? "Savings" : "Wishlist"}</h1>
           <p>{show === "goals" ? "Put money aside for what matters." : "Turn the things you want into plans you can reach."}</p>
+          {show !== "goals" && signedIn && <p className="shared-note">🔗 Shared with Lifolio: add or change a wish in either app and it shows in both.</p>}
         </div>
         {show === "goals" ? <button className="btn primary" onClick={() => edit({ kind: "goal" })}><Icon name="plus" size={18} /> Goal</button>
           : <button className="btn primary" onClick={() => edit({ kind: "wish" })}><Icon name="plus" size={18} /> Wish</button>}
@@ -112,7 +114,7 @@ function GoalCard({ g }: { g: Goal }) {
     if (!confirm(msg)) return;
     await putMany([
       { col: "txns", d: { id: uid("t_"), type: "expense", amount: Math.round(fromGoal * 100) / 100, category: "Shopping", date: today(), note: w.name, goalId: g.id, wishId: w.id, createdAt: nowIso() } },
-      { col: "wishes", d: { ...w, status: "bought", boughtOn: today() } },
+      { col: "wishes", d: { ...w, status: "bought", boughtOn: today(), updatedAt: new Date().toISOString() } },
     ]);
     if (fromGoal >= saved - 0.5) await put("goals", { ...g, status: "spent" });
     if (rest > 0) edit({ kind: "txn", type: "expense", date: today(), preset: { amount: rest, category: "Shopping", note: `${w.name} (rest of the price)` } });

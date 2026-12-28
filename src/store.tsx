@@ -84,6 +84,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => {
     const report = (e: unknown) => setAuthError(`Couldn't save: ${(e as { code?: string }).code ?? String(e)}`);
     const put = async <K extends Col>(col: K, d: Collections[K]) => {
+      if (col === "wishes") d = { ...d, updatedAt: new Date().toISOString() }; // Lifolio reads this list too
       // offline-first: the write lands in the local cache at once and syncs later, so don't wait for the server
       if (hasFirebase) { if (user && fs) setDoc(doc(fs, "users", user.uid, col, d.id), d).catch(report); return; }
       const l = readLocal(); l[col] = { ...(l[col] ?? {}), [d.id]: d } as Local[K]; writeLocal(l);

@@ -113,6 +113,8 @@ export type Wish = {
   status: "want" | "bought" | "completed" | "dropped"; // completed: an experience you had (a trip, a course)
   boughtOn?: string; // the day it was bought or completed
   createdAt: string;
+  updatedAt?: string;
+  lf?: Record<string, unknown>; // Lifolio's side of the wish (photos, notes, story). The wishlist is shared with Lifolio: always keep it.
 };
 
 export type Bill = {
