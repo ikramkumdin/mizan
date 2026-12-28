@@ -43,7 +43,7 @@ function Shell() {
   const t = today();
   let body;
   if (page === "plan") body = <Calendar view={(["month", "week", "day"].includes(r[1]) ? r[1] : "month") as "month"} day={isDay(r[2]) ? r[2] : t} />;
-  else if (page === "money") body = <Money tab={(["activity", "income", "accounts", "budgets", "bills"].includes(r[1]) ? r[1] : "activity") as "activity"} ym={isMonth(r[2]) ? r[2] : t.slice(0, 7)} />;
+  else if (page === "money") body = <Money tab={(["activity", "income", "accounts", "budgets", "bills", "debts"].includes(r[1]) ? r[1] : "activity") as "activity"} ym={isMonth(r[2]) ? r[2] : t.slice(0, 7)} />;
   else if (page === "savings") body = <Savings />;
   else if (page === "wishlist") body = <Savings show="wishes" />;
   else if (page === "month") body = <MonthPlanPage key={r[1]} ym={isMonth(r[1]) ? r[1] : t.slice(0, 7)} />;

@@ -128,6 +128,7 @@ function GoalCard({ g }: { g: Goal }) {
         <button className="icon-btn" aria-label={`Edit ${g.name}`} onClick={() => edit({ kind: "goal", goal: g })}><Icon name="edit" size={18} /></button>
       </header>
       <Bar value={pct} tone={ready ? "good" : undefined} />
+      {g.accountId && <p className="g-bank">🏦 Kept in {accounts.find((a) => a.id === g.accountId)?.name ?? "an account"}</p>}
       <p className="g-meta">
         {ready ? <b className="ready-tag">🎉 Goal reached!</b> : <>{Math.round(pct)}% · {fmt(left, g.currency)} to go</>}
         {!ready && pm && <> · <b>{fmt(Math.ceil(pm), g.currency)}/month</b> to make it by {fmtDay(g.targetDate!, { month: "short", year: "numeric" })}</>}

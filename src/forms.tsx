@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useData } from "./store";
 import { Icon, Sheet } from "./ui";
-import { AREAS, CURRENCIES, GOAL_KINDS, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Goal, type GoalKind, type IncomeSource, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
-import { balances, fmt, goalSaved, rate } from "./lib/money";
+import { AREAS, CURRENCIES, GOAL_KINDS, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Debt, type Goal, type GoalKind, type IncomeSource, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
+import { balances, debtLeft, fmt, goalSaved, rate } from "./lib/money";
 import { planSplit } from "./lib/income";
 import { photoToDataUrl } from "./lib/image";
 import { avgMonthlySpend } from "./lib/goals";
@@ -17,6 +17,8 @@ export type Edit =
   | { kind: "account"; account?: Account }
   | { kind: "budget"; budget?: Budget }
   | { kind: "source"; source?: IncomeSource }
+  | { kind: "debt"; debt?: Debt; debtKind?: Debt["kind"] }
+  | { kind: "debtpay"; debt: Debt }
   | { kind: "quick"; date?: string };
 
 const EditCtx = createContext<(e: Edit | null) => void>(() => {});
@@ -36,6 +38,8 @@ export function EditProvider({ children }: { children: ReactNode }) {
       {e?.kind === "account" && <AccountForm {...e} close={close} />}
       {e?.kind === "budget" && <BudgetForm {...e} close={close} />}
       {e?.kind === "source" && <SourceForm {...e} close={close} />}
+      {e?.kind === "debt" && <DebtForm {...e} close={close} open={setE} />}
+      {e?.kind === "debtpay" && <DebtPay debt={e.debt} close={close} />}
       {e?.kind === "quick" && <Quick date={e.date} open={setE} close={close} />}
     </EditCtx.Provider>
   );
@@ -146,7 +150,7 @@ function PlanForm({ plan, date, occurrence, close }: { plan?: Plan; date?: strin
 }
 
 /* ── money in / out / saved / moved ── */
-const TYPE_TITLE: Record<TxnType, string> = { expense: "Expense", income: "Income", saving: "Save toward a goal", transfer: "Transfer" };
+const TYPE_TITLE: Record<TxnType, string> = { expense: "Expense", income: "Income", saving: "Save toward a goal", transfer: "Transfer", debt: "Debt payment" };
 function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, preset, close }: { type?: TxnType; txn?: Txn; date?: string; goalId?: string; billId?: string; wishId?: string; due?: string; preset?: Partial<Txn>; close: () => void }) {
   const { accounts, goals, txns, bills, wishes, sources, put, putMany, del, me } = useData();
   const wish = wishes.find((w) => w.id === (txn?.wishId ?? wishId));
@@ -170,7 +174,7 @@ function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, pre
   const liveSources = sources.filter((x) => x.active);
   const presetSrc = useState(() => (!txn && preset?.sourceId ? preset.sourceId : undefined))[0];
   const set = <K extends keyof Txn>(k: K, v: Txn[K]) => setF((x) => ({ ...x, [k]: v }));
-  const bal = balances(accounts, txns);
+  const bal = balances(accounts, txns, goals);
   const from = accounts.find((a) => a.id === f.accountId), to = accounts.find((a) => a.id === f.toAccountId);
   const crossCur = f.type === "transfer" && from && to && from.currency !== to.currency;
   const cats = f.type === "income" ? INCOME_CATS : EXPENSE_CATS;
@@ -270,6 +274,9 @@ function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, pre
               ))}
             </span>
           </fieldset>
+        )}
+        {f.type === "saving" && goal?.accountId && (
+          <p className="kept-note">🏦 {goal.name} is kept in <b>{accounts.find((a) => a.id === goal.accountId)?.name}</b>. {goal.accountId === f.accountId ? "It stays in that account, set aside for the goal." : "This moves the money there."}</p>
         )}
         {f.type === "saving" && (
           <label className="f">Goal
@@ -387,6 +394,13 @@ function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wis
             <select value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)} disabled={used}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
           </label>
         </div>
+        <label className="f">Kept in
+          <select value={f.accountId ?? ""} onChange={(e) => set("accountId", e.target.value || undefined)}>
+            <option value="">Not in a specific account</option>
+            {accounts.filter((a) => !a.archived && a.currency === f.currency).map((a) => <option key={a.id} value={a.id}>🏦 {a.name} ({a.currency})</option>)}
+          </select>
+          <small className="muted">{f.accountId ? "Money you save here moves into this account and stays in its balance, marked as set aside for this goal." : `Pick the bank account where you really keep this money (only ${f.currency} accounts are shown).`}</small>
+        </label>
         {f.kind === "emergency" && avg > 0 && (
           <div className="suggest">
             <p>You spend about <b>{fmt(avg, me.base)}</b> a month. A safe emergency fund is <b>3 to 6 months</b> of that.</p>
@@ -673,6 +687,109 @@ function SourceForm({ source, close }: { source?: IncomeSource; close: () => voi
           if (used) { if (confirm(`"${source.name}" has payments recorded, so it can't be deleted. Mark it as ended instead?`)) { await put("sources", { ...source, active: false }); close(); } return; }
           if (confirm(`Delete "${source.name}"?`)) { await del("sources", source.id); close(); }
         } : undefined} label={source ? "Save" : "Add income"} />
+      </form>
+    </Sheet>
+  );
+}
+
+
+/* ── debts and loans ── */
+function DebtForm({ debt, debtKind = "owe", close, open }: { debt?: Debt; debtKind?: Debt["kind"]; close: () => void; open: (e: Edit) => void }) {
+  const { putMany, del, accounts, txns, me } = useData();
+  const [f, setF] = useState<Debt>(debt ?? { id: uid("d_"), kind: debtKind, who: "", amount: 0, currency: me.base, date: today(), createdAt: nowIso() });
+  const [amt, setAmt] = useState(f.amount ? String(f.amount) : "");
+  const started = txns.find((t) => t.type === "debt" && t.debtId === f.id && t.category === "Started");
+  const [acc, setAcc] = useState<string>(started?.accountId ?? "");
+  const set = <K extends keyof Debt>(k: K, v: Debt[K]) => setF((x) => ({ ...x, [k]: v }));
+  const owe = f.kind === "owe";
+  const pays = txns.filter((t) => t.type === "debt" && t.debtId === f.id && t.category !== "Started").sort((a, b) => b.date.localeCompare(a.date));
+  const left = debt ? debtLeft(debt, txns) : num(amt);
+  const sameCur = accounts.filter((a) => !a.archived && a.currency === f.currency);
+  return (
+    <Sheet title={debt ? (owe ? `I owe ${debt.who}` : `${debt.who} owes me`) : owe ? "Money I owe" : "Money owed to me"} onClose={close}>
+      <form className="form" onSubmit={async (e) => {
+        e.preventDefault();
+        const amount = num(amt); if (!f.who.trim() || !amount) return;
+        const next: Debt = { ...f, who: f.who.trim(), amount, due: f.due || undefined, note: f.note?.trim() || undefined };
+        const ops: { col: "debts" | "txns"; d: never }[] = [{ col: "debts", d: next as never }];
+        // the money that moved when it started (borrowed into an account, or lent out of one)
+        if (acc) ops.push({ col: "txns", d: { ...(started ?? { id: uid("t_"), createdAt: nowIso() }), type: "debt", debtId: next.id, flow: owe ? "in" : "out", category: "Started", amount, accountId: acc, date: next.date, note: owe ? `Borrowed from ${next.who}` : `Lent to ${next.who}` } as never });
+        await putMany(ops);
+        if (!acc && started) await del("txns", started.id);
+        close();
+      }}>
+        {!debt && (
+          <span className="seg">
+            <button type="button" className={owe ? "on" : ""} aria-pressed={owe} onClick={() => set("kind", "owe")}>I owe</button>
+            <button type="button" className={!owe ? "on" : ""} aria-pressed={!owe} onClick={() => set("kind", "owed")}>Someone owes me</button>
+          </span>
+        )}
+        <label className="f">{owe ? "Who do you owe?" : "Who owes you?"}<input value={f.who} onChange={(e) => set("who", e.target.value)} placeholder={owe ? "e.g. CBE loan, Dawit, Mom" : "e.g. Hana, a client"} required /></label>
+        <div className="row2">
+          <label className="f">Amount<input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="0" required /></label>
+          <label className="f">Currency<select value={f.currency} onChange={(e) => { set("currency", e.target.value as Currency); setAcc(""); }}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        </div>
+        <div className="row2">
+          <label className="f">{owe ? "Borrowed on" : "Lent on"}<input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></label>
+          <label className="f">Pay back by<input type="date" value={f.due ?? ""} onChange={(e) => set("due", e.target.value)} /></label>
+        </div>
+        <label className="f">{owe ? "The money went into" : "The money came out of"}
+          <select value={acc} onChange={(e) => setAcc(e.target.value)}>
+            <option value="">Don't change my accounts (it was before I used MIZAN)</option>
+            {sameCur.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+          </select>
+        </label>
+        <label className="f">Note<input value={f.note ?? ""} onChange={(e) => set("note", e.target.value)} placeholder="Optional, e.g. interest, what it was for" /></label>
+        {debt && (
+          <div className="debt-pays">
+            <div className="card-head"><b>{owe ? "Paid back" : "Received back"}</b><span>{fmt(debt.amount - left, debt.currency)} of {fmt(debt.amount, debt.currency)}</span></div>
+            {pays.length ? <ul>{pays.map((t) => (
+              <li key={t.id}><span>{fmtDay(t.date, { day: "numeric", month: "short", year: "numeric" })}{t.accountId ? ` · ${accounts.find((a) => a.id === t.accountId)?.name ?? ""}` : ""}</span><b>{fmt(t.amount, debt.currency)}</b>
+                <button type="button" className="icon-btn xs" aria-label="Delete this payment" onClick={() => confirm("Delete this payment?") && del("txns", t.id)}><Icon name="x" size={14} /></button></li>
+            ))}</ul> : <p className="muted small">Nothing yet.</p>}
+            {left > 0 && <button type="button" className="btn soft sm" onClick={() => open({ kind: "debtpay", debt })}><Icon name="plus" size={15} /> {owe ? "Pay back" : "Got paid back"}</button>}
+            <label className="check"><input type="checkbox" checked={!!f.closed} onChange={(e) => set("closed", e.target.checked)} /> Settled (nothing more to pay)</label>
+          </div>
+        )}
+        <Foot onDelete={debt ? async () => {
+          if (!confirm(`Delete this debt and its ${pays.length + (started ? 1 : 0)} entries? Your account balances go back to how they were.`)) return;
+          for (const t of txns.filter((t) => t.debtId === debt.id)) await del("txns", t.id);
+          await del("debts", debt.id); close();
+        } : undefined} label={debt ? "Save" : "Add"} />
+      </form>
+    </Sheet>
+  );
+}
+
+function DebtPay({ debt, close }: { debt: Debt; close: () => void }) {
+  const { put, accounts, txns } = useData();
+  const left = debtLeft(debt, txns);
+  const owe = debt.kind === "owe";
+  const sameCur = accounts.filter((a) => !a.archived && a.currency === debt.currency);
+  const [amt, setAmt] = useState(String(left));
+  const [acc, setAcc] = useState(sameCur[0]?.id ?? "");
+  const [date, setDate] = useState(today());
+  return (
+    <Sheet title={owe ? `Pay back ${debt.who}` : `${debt.who} paid you back`} onClose={close}>
+      <form className="form" onSubmit={async (e) => {
+        e.preventDefault();
+        const amount = Math.min(num(amt), left); if (!amount) return;
+        await put("txns", { id: uid("t_"), type: "debt", debtId: debt.id, flow: owe ? "out" : "in", category: owe ? "Paid back" : "Got back", amount, accountId: acc || undefined, date, note: debt.who, createdAt: nowIso() });
+        if (amount >= left) await put("debts", { ...debt, closed: true });
+        close();
+      }}>
+        <p className="muted">{fmt(left, debt.currency)} still {owe ? "to pay" : "to get back"}.</p>
+        <label className="f big-amount">Amount<span className="amount-in"><input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} required /><em>{debt.currency}</em></span></label>
+        <div className="row2">
+          <label className="f">{owe ? "Paid from" : "Received into"}
+            <select value={acc} onChange={(e) => setAcc(e.target.value)}>
+              {sameCur.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+              <option value="">Not from my accounts</option>
+            </select>
+          </label>
+          <label className="f">Day<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        </div>
+        <Foot label={owe ? "Record payment" : "Record it"} />
       </form>
     </Sheet>
   );

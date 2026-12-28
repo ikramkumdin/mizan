@@ -4,13 +4,13 @@ import { go } from "../router";
 import { Bar, Empty, Icon, Ring, Scale } from "../ui";
 import { AREAS, EXPENSE_CATS, today, type Area } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
-import { balances, dayTotals, fmt, goalSaved, monthTotals, toBase, upcomingBills } from "../lib/money";
+import { balances, dayTotals, debtTotals, fmt, goalSaved, heldInAccounts, monthTotals, toBase, upcomingBills } from "../lib/money";
 import { IncomeCard } from "./Income";
 import { MonthPlanCard } from "./MonthPlan";
 import { dayName, daysInMonth, fmtDay, fmtTime, relDay, weekDays } from "../lib/dates";
 
 export default function Overview() {
-  const { me, plans, put, txns, accounts, goals, budgets, bills, wishes } = useData();
+  const { me, plans, put, txns, accounts, goals, budgets, bills, wishes, debts } = useData();
   const edit = useEdit();
   const t = today(), ym = t.slice(0, 7);
   const m = monthTotals(txns, ym, accounts, goals, me);
@@ -20,9 +20,11 @@ export default function Overview() {
     : m.income < m.expense ? "Out of balance: you've spent more than came in this month."
     : m.income >= m.expense + m.saved ? (m.saved > 0 ? "In balance: you're living within your means and saving." : "In balance: more came in than you spent.")
     : "In balance on spending. You also saved from money you already had.";
-  const bal = balances(accounts, txns);
-  const cash = accounts.filter((a) => !a.archived).reduce((s, a) => s + toBase(bal[a.id] ?? 0, a.currency, me), 0);
+  const bal = balances(accounts, txns, goals);
+  const held = heldInAccounts(goals, txns, accounts, me);
+  const cash = accounts.filter((a) => !a.archived).reduce((s, a) => s + toBase((bal[a.id] ?? 0) - (held[a.id] ?? 0), a.currency, me), 0);
   const inGoals = goals.filter((g) => g.status !== "spent").reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
+  const { owe, owed } = debtTotals(debts, txns, me);
   const todays = plansOn(plans, t);
   const doneToday = todays.filter((p) => isDoneOn(p, t)).length;
   const week = weekDays(t, me.weekStart);
@@ -67,8 +69,10 @@ export default function Overview() {
             <div><dt>Left</dt><dd className={m.net < 0 ? "neg" : ""}>{fmt(m.net, me.base)}</dd></div>
           </dl>
           <div className="bal-worth">
-            <span><small>In accounts</small><b>{fmt(cash, me.base)}</b></span>
+            <span><small>Free to use</small><b>{fmt(cash, me.base)}</b></span>
             <span><small>In goals</small><b>{fmt(inGoals, me.base)}</b></span>
+            {owe > 0 && <a href="#/money/debts"><small>You owe</small><b>{fmt(owe, me.base)}</b></a>}
+            {owed > 0 && <a href="#/money/debts"><small>Owed to you</small><b>{fmt(owed, me.base)}</b></a>}
           </div>
         </div>
       </section>

@@ -40,7 +40,7 @@ export const CURRENCIES: Currency[] = ["ETB", "USD", "EUR", "SAR", "AED", "GBP"]
 export type AccountType = "cash" | "bank" | "mobile" | "card";
 export type Account = { id: string; name: string; type: AccountType; currency: Currency; opening: number; color: string; archived?: boolean; createdAt: string };
 
-export type TxnType = "income" | "expense" | "transfer" | "saving";
+export type TxnType = "income" | "expense" | "transfer" | "saving" | "debt";
 export type Txn = {
   id: string;
   type: TxnType;
@@ -53,6 +53,8 @@ export type Txn = {
   note?: string;
   goalId?: string; // saving into a goal, or a purchase paid from a goal
   sourceId?: string; // income: which job or client paid it
+  debtId?: string; // debt: borrowing, lending or a repayment
+  flow?: "in" | "out"; // debt: money into or out of the account
   orig?: { amount: number; currency: Currency }; // income paid in another currency and converted (e.g. USD salary into birr)
   billId?: string;
   wishId?: string;
@@ -93,6 +95,7 @@ export type Goal = {
   target: number;
   currency: Currency;
   targetDate?: string;
+  accountId?: string; // the bank account where this goal's money is kept
   status: "active" | "reached" | "spent";
   createdAt: string;
 };
@@ -148,6 +151,20 @@ export type ShopList = {
   note?: string;
 };
 
+/** money you owe (a loan, a friend) or money owed to you */
+export type Debt = {
+  id: string;
+  kind: "owe" | "owed"; // owe: I have to pay it back · owed: someone has to pay me
+  who: string;
+  amount: number; // the original amount
+  currency: Currency;
+  date: string; // when it started
+  due?: string; // when it should be settled
+  note?: string;
+  closed?: boolean;
+  createdAt: string;
+};
+
 /** the plan you make for each month (id is YYYY-MM) */
 export type MonthPlan = {
   id: string;
@@ -173,10 +190,11 @@ export type Collections = {
   lists: ShopList;
   sources: IncomeSource;
   months: MonthPlan;
+  debts: Debt;
   settings: Settings;
 };
 export type Col = keyof Collections;
-export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "sources", "months", "settings"];
+export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "sources", "months", "debts", "settings"];
 
 export const EXPENSE_CATS: Record<string, string> = {
   Food: "🍲", Groceries: "🧺", Transport: "🚕", Rent: "🏠", Utilities: "💡", "Phone & internet": "📶", Shopping: "🛍️", Health: "🩺",

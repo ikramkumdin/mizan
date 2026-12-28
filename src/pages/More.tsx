@@ -16,6 +16,7 @@ export function MoreMenu() {
     ["heart", "Wishlist", "Things you want, and saving for them", "#/wishlist"],
     ["up", "Income", "Your jobs, paydays and saving plan", "#/money/income"],
     ["bill", "Bills", "Rent, internet, subscriptions", "#/money/bills"],
+    ["swap", "Debts & loans", "What you owe and what's owed to you", "#/money/debts"],
     ["wallet", "Accounts", "Cash, bank, mobile money", "#/money/accounts"],
     ["target", "Budgets", "Monthly limits", "#/money/budgets"],
     ["gear", "Settings", "Currency rates, backup, sign out", "#/settings"],

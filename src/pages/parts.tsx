@@ -5,7 +5,7 @@ import { useEdit } from "../forms";
 import { Icon } from "../ui";
 import { AREAS, SHOP_KINDS, catEmoji, nowIso, today, uid, type Focus, type Txn } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
-import { billDueOn, billPaid, dayTotals, fmt, monthTotals, txnCur } from "../lib/money";
+import { billDueOn, billPaid, dayTotals, debtLeft, fmt, monthTotals, txnCur } from "../lib/money";
 import { fmtDay, fmtTime, relDay } from "../lib/dates";
 import { paidAround, paydayOn } from "../lib/income";
 
@@ -65,19 +65,20 @@ export function MoneyOverview({ ym }: { ym: string }) {
 export function txnLabel(t: Txn, names: Record<string, string>) {
   if (t.type === "saving") return `Saved · ${names[t.goalId ?? ""] ?? "goal"}`;
   if (t.type === "transfer") return `${names[t.accountId ?? ""] ?? "?"} → ${names[t.toAccountId ?? ""] ?? "?"}`;
+  if (t.type === "debt") return `${t.category}${t.note ? ` · ${t.note}` : ""}`;
   return t.note ? `${t.category} · ${t.note}` : t.category;
 }
 
 export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
-  const { accounts, goals } = useData();
+  const { accounts, goals, debts } = useData();
   const edit = useEdit();
   const names = Object.fromEntries([...accounts.map((a) => [a.id, a.name]), ...goals.map((g) => [g.id, `${g.emoji} ${g.name}`])]);
   const cur = txnCur(t, accounts, goals);
-  const sign = t.type === "income" ? 1 : t.type === "transfer" ? 0 : -1;
+  const sign = t.type === "income" || (t.type === "debt" && t.flow === "in") ? 1 : t.type === "transfer" || (t.type === "debt" && !t.accountId) ? 0 : -1;
   return (
     <li>
-      <button type="button" className={`txn t-${t.type}`} onClick={() => edit({ kind: "txn", txn: t })}>
-        <span className="txn-ico">{t.type === "saving" ? "🫙" : t.type === "transfer" ? "⇄" : catEmoji(t.category)}</span>
+      <button type="button" className={`txn t-${t.type}`} onClick={() => { const d = t.debtId && debts.find((x) => x.id === t.debtId); if (d) edit({ kind: "debt", debt: d }); else edit({ kind: "txn", txn: t }); }}>
+        <span className="txn-ico">{t.type === "saving" ? "🫙" : t.type === "transfer" ? "⇄" : t.type === "debt" ? "🤝" : catEmoji(t.category)}</span>
         <span className="txn-main">
           <b>{txnLabel(t, names)}</b>
           <small>{showDate ? `${relDay(t.date, today())} · ` : ""}{t.accountId ? names[t.accountId] : t.goalId ? `from ${names[t.goalId]}` : ""}{t.billId ? " · bill" : ""}</small>
@@ -89,7 +90,7 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
 }
 
 export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
-  const { plans, put, txns, bills, accounts, goals, me, sources, lists, months } = useData();
+  const { plans, put, txns, bills, accounts, goals, me, sources, lists, months, debts } = useData();
   const edit = useEdit();
   const list = plansOn(plans, day);
   const shops = lists.filter((l) => l.needBy === day && !(l.items.length && l.items.every((i) => i.done)));
@@ -97,6 +98,7 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
   const dayTx = txns.filter((t) => t.date === day).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const due = bills.filter((b) => billDueOn(b, day));
   const pays = sources.filter((s) => paydayOn(s, day));
+  const dueDebts = debts.filter((d) => !d.closed && d.due === day);
   const tot = dayTotals(txns, day, accounts, goals, me);
   const t = today();
   return (
@@ -191,6 +193,17 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
                 </li>
               );
             })}
+          </ul>
+        )}
+        {dueDebts.length > 0 && (
+          <ul className="bills-due">
+            {dueDebts.map((d) => (
+              <li key={d.id} className={day < t ? "late" : ""}>
+                <span className="pay-emoji">🤝</span>
+                <span><b>{d.kind === "owe" ? `Pay back ${d.who}` : `${d.who} should pay you back`}</b><small>{fmt(debtLeft(d, txns), d.currency)} left</small></span>
+                <button className="btn primary sm" onClick={() => edit({ kind: "debtpay", debt: d })}>{d.kind === "owe" ? "Pay" : "Got it"}</button>
+              </li>
+            ))}
           </ul>
         )}
         {pays.length > 0 && (

@@ -4,13 +4,14 @@ import { useEdit } from "../forms";
 import { go } from "../router";
 import { Bar, Empty, Icon } from "../ui";
 import { EXPENSE_CATS, today, type TxnType } from "../types";
-import { balances, billPaid, fmt, goalSaved, monthTotals, toBase, upcomingBills } from "../lib/money";
+import { balances, billPaid, debtTotals, fmt, goalSaved, heldInAccounts, monthTotals, toBase, upcomingBills } from "../lib/money";
 import { addMonths, fmtMonth, relDay } from "../lib/dates";
 import { TxnRow } from "./parts";
 import { IncomeCard } from "./Income";
+import Debts from "./Debts";
 
-type Tab = "activity" | "income" | "accounts" | "budgets" | "bills";
-const TABS: [Tab, string][] = [["activity", "Activity"], ["income", "Income"], ["accounts", "Accounts"], ["budgets", "Budgets"], ["bills", "Bills"]];
+type Tab = "activity" | "income" | "accounts" | "budgets" | "bills" | "debts";
+const TABS: [Tab, string][] = [["activity", "Activity"], ["income", "Income"], ["accounts", "Accounts"], ["budgets", "Budgets"], ["bills", "Bills"], ["debts", "Debts"]];
 
 export default function Money({ tab, ym }: { tab: Tab; ym: string }) {
   const { txns, accounts, goals, me } = useData();
@@ -50,6 +51,7 @@ export default function Money({ tab, ym }: { tab: Tab; ym: string }) {
       {tab === "accounts" && <Accounts />}
       {tab === "budgets" && <Budgets ym={ym} byCat={m.byCat} />}
       {tab === "bills" && <Bills />}
+      {tab === "debts" && <Debts />}
     </div>
   );
 }
@@ -84,21 +86,29 @@ function Activity({ ym }: { ym: string }) {
 }
 
 function Accounts() {
-  const { accounts, txns, goals, me } = useData();
+  const { accounts, txns, goals, debts, me } = useData();
   const edit = useEdit();
-  const bal = balances(accounts, txns);
+  const bal = balances(accounts, txns, goals);
+  const held = heldInAccounts(goals, txns, accounts, me);
   const live = accounts.filter((a) => !a.archived);
   const inAcc = live.reduce((s, a) => s + toBase(bal[a.id] ?? 0, a.currency, me), 0);
-  const inGoals = goals.filter((g) => g.status !== "spent").reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
+  const heldTotal = live.reduce((s, a) => s + toBase(held[a.id] ?? 0, a.currency, me), 0);
+  const looseGoals = goals.filter((g) => g.status !== "spent" && !g.accountId).reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
+  const { owe, owed } = debtTotals(debts, txns, me);
+  const inGoals = heldTotal + looseGoals;
+  const free = inAcc - heldTotal;
   return (
     <>
       <section className="networth card">
-        <div><small>Everything you have</small><b>{fmt(inAcc + inGoals, me.base)}</b></div>
+        <div><small>Everything you have</small><b>{fmt(free + inGoals, me.base)}</b></div>
         <div className="nw-split">
-          <span><i className="dot acc" /> In accounts <b>{fmt(inAcc, me.base)}</b></span>
-          <span><i className="dot goal" /> Set aside in goals <b>{fmt(inGoals, me.base)}</b></span>
+          <span><i className="dot nwa" /> Free to use <b>{fmt(free, me.base)}</b></span>
+          <span><i className="dot nwg" /> Saved for goals <b>{fmt(inGoals, me.base)}</b></span>
+          {owe > 0 && <span>🔻 You owe <b>{fmt(owe, me.base)}</b></span>}
+          {owed > 0 && <span>🔺 Owed to you <b>{fmt(owed, me.base)}</b></span>}
         </div>
-        <span className="nw-bar"><i style={{ width: `${inAcc + inGoals > 0 ? (inAcc / (inAcc + inGoals)) * 100 : 100}%` }} /></span>
+        <span className="nw-bar"><i style={{ width: `${free + inGoals > 0 ? (Math.max(0, free) / (free + inGoals)) * 100 : 100}%` }} /></span>
+        {(owe > 0 || owed > 0) && <p className="nw-net">After debts: <b>{fmt(free + inGoals - owe + owed, me.base)}</b></p>}
       </section>
       <div className="acc-grid">
         {live.map((a) => (
@@ -106,12 +116,13 @@ function Accounts() {
             <span className="acc-type">{a.type === "mobile" ? "Mobile money" : a.type}</span>
             <b>{a.name}</b>
             <span className="acc-bal">{fmt(bal[a.id] ?? 0, a.currency)}</span>
-            {a.currency !== me.base && <small>≈ {fmt(toBase(bal[a.id] ?? 0, a.currency, me), me.base)}</small>}
+            {held[a.id] ? <small>🫙 {fmt(held[a.id], a.currency)} saved for goals · {fmt((bal[a.id] ?? 0) - held[a.id], a.currency)} free</small>
+              : a.currency !== me.base ? <small>≈ {fmt(toBase(bal[a.id] ?? 0, a.currency, me), me.base)}</small> : null}
           </button>
         ))}
         <button className="acc add" onClick={() => edit({ kind: "account" })}><Icon name="plus" /> Add account</button>
       </div>
-      <p className="muted small">Tap an account to edit it. Use “Moved” (transfer) when you take cash from the ATM or send money between accounts.</p>
+      <p className="muted small">Tap an account to edit it. Use “Transfer” when you take cash from the ATM or move money between accounts. To keep a goal's money in a bank, edit the goal and choose “Kept in”.</p>
     </>
   );
 }

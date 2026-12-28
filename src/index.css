@@ -267,7 +267,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .nw-split { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; }
 .nw-split b { display: inline; font: 700 14px var(--sans); margin-left: 4px; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
-.dot.acc { background: var(--sage); } .dot.goal { background: var(--terra); }
+.dot.nwa { background: var(--sage); } .dot.nwg { background: var(--terra); }
 .nw-bar { display: block; height: 8px; border-radius: 9px; background: var(--terra); overflow: hidden; }
 .nw-bar i { display: block; height: 100%; background: var(--sage); }
 .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
@@ -843,3 +843,36 @@ h1 { color: var(--forest); }
 .mp-gt { display: flex; flex-direction: column; min-width: 0; }
 .mp-gt small { color: var(--mute); font-size: 12px; }
 .mp-gt .link { font-size: 12px; }
+
+/* debts & bank-kept goals */
+.debt-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.ds { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 0; color: #fff; }
+.ds.owe { background: linear-gradient(140deg, #b5523f, #8e3b2c); }
+.ds.owed { background: linear-gradient(140deg, #3d7a55, #2a5a3e); }
+.ds small { opacity: .85; font-weight: 600; }
+.ds b { font: 400 30px var(--serif); }
+.ds span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; margin-top: 6px; opacity: .9; }
+.debts .card { margin-bottom: 14px; }
+.debt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.debt { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: #fffdf8; border: 1px solid var(--line); }
+.debt.late { border-color: #e8b5a8; background: #fbf0ec; }
+.debt-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; text-align: left; padding: 0; }
+.debt-ava { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 400 20px var(--serif); color: #fff; background: var(--neg); }
+.debt.owed .debt-ava { background: var(--pos); }
+.debt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.debt-text small { color: var(--mute); font-size: 12.5px; }
+.debt.late small { color: var(--neg); }
+.debt-pays { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: #f6ecdc; }
+.debt-pays .card-head { margin: 0; font-size: 14px; }
+.debt-pays ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.debt-pays li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.debt-pays li span { flex: 1; color: var(--mute); }
+.g-bank { font-size: 13px; font-weight: 600; color: var(--forest); }
+.kept-note { padding: 10px 12px; border-radius: 12px; background: #e9efe4; font-size: 14px; }
+.nw-net { font-size: 14px; color: var(--sand); }
+.nw-net b { display: inline; font: 700 14px var(--sans); color: #fff; }
+.t-debt .txn-amt { color: var(--mute); }
+@media (max-width: 860px) { .ds b { font-size: 22px; } .ds span { font-size: 12px; } }
+.bal-worth a { display: flex; flex-direction: column; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.08); color: inherit; text-decoration: none; }
+.bal-worth a small { font-size: 12px; color: var(--sage); }
+.bal-worth a b { font: 400 20px var(--serif); }

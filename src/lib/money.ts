@@ -1,4 +1,4 @@
-import type { Account, Bill, Currency, Goal, Settings, Txn } from "../types";
+import type { Account, Bill, Currency, Debt, Goal, Settings, Txn } from "../types";
 import { addDays, D, daysInMonth } from "./dates";
 
 export function fmt(n: number, cur: Currency | string = "ETB", o: { short?: boolean; sign?: boolean } = {}) {
@@ -17,18 +17,47 @@ const accCur = (accounts: Account[], id?: string): Currency => accounts.find((a)
 /** the currency a transaction is written in */
 export const txnCur = (t: Txn, accounts: Account[], goals: Goal[]): Currency => (t.accountId ? accCur(accounts, t.accountId) : goals.find((g) => g.id === t.goalId)?.currency ?? "ETB");
 
-export function balances(accounts: Account[], txns: Txn[]) {
+export function balances(accounts: Account[], txns: Txn[], goals: Goal[] = []) {
   const b: Record<string, number> = Object.fromEntries(accounts.map((a) => [a.id, a.opening]));
+  const add = (id: string | undefined, v: number) => { if (id) b[id] = (b[id] ?? 0) + v; };
+  const held = (gid?: string) => goals.find((g) => g.id === gid)?.accountId; // goal money kept in a bank account
   for (const t of txns) {
-    if (!t.accountId && t.type !== "transfer") continue;
-    if (t.type === "income") b[t.accountId!] = (b[t.accountId!] ?? 0) + t.amount;
-    else if (t.type === "expense" || t.type === "saving") { if (t.accountId) b[t.accountId] = (b[t.accountId] ?? 0) - t.amount; }
-    else if (t.type === "transfer") {
-      if (t.accountId) b[t.accountId] = (b[t.accountId] ?? 0) - t.amount;
-      if (t.toAccountId) b[t.toAccountId] = (b[t.toAccountId] ?? 0) + (t.toAmount ?? t.amount);
+    if (t.type === "income") {
+      add(t.accountId, t.amount);
+      if (t.goalId) { const h = held(t.goalId); if (h && h !== t.accountId) add(h, -t.amount); } // taken out of a goal kept elsewhere
+    } else if (t.type === "expense") {
+      if (t.accountId) add(t.accountId, -t.amount);
+      else if (t.goalId) add(held(t.goalId), -t.amount); // bought with goal money kept in the bank
+    } else if (t.type === "saving") {
+      const h = held(t.goalId);
+      if (h) { if (h !== t.accountId) { add(t.accountId, -t.amount); add(h, t.amount); } } // moved into the goal's bank, still yours there
+      else add(t.accountId, -t.amount);
+    } else if (t.type === "transfer") {
+      add(t.accountId, -t.amount);
+      add(t.toAccountId, t.toAmount ?? t.amount);
+    } else if (t.type === "debt") {
+      add(t.accountId, t.flow === "in" ? t.amount : -t.amount);
     }
   }
   return b;
+}
+
+/** how much of each account is set aside for goals kept there */
+export function heldInAccounts(goals: Goal[], txns: Txn[], accounts: Account[], me: Settings) {
+  const h: Record<string, number> = {};
+  for (const g of goals) if (g.accountId && g.status !== "spent") h[g.accountId] = (h[g.accountId] ?? 0) + goalSaved(g, txns, accounts, me);
+  return h;
+}
+
+/** debts: what's still open on each, in its own currency */
+export function debtLeft(d: Debt, txns: Txn[]) {
+  const paid = txns.filter((t) => t.type === "debt" && t.debtId === d.id && t.category !== "Started").reduce((a, t) => a + t.amount, 0);
+  return Math.max(0, Math.round((d.amount - paid) * 100) / 100);
+}
+export function debtTotals(debts: Debt[], txns: Txn[], me: Settings) {
+  let owe = 0, owed = 0;
+  for (const d of debts) { if (d.closed) continue; const v = toBase(debtLeft(d, txns), d.currency, me); if (d.kind === "owe") owe += v; else owed += v; }
+  return { owe, owed };
 }
 
 /** money in a goal = saved into it, minus what was spent from it (in the goal's currency) */

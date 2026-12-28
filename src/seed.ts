@@ -1,4 +1,4 @@
-import type { Account, Bill, Budget, Col, Collections, Focus, Goal, IncomeSource, Plan, ShopList, Txn, Wish } from "./types";
+import type { Account, Bill, Budget, Col, Collections, Debt, Focus, Goal, IncomeSource, Plan, ShopList, Txn, Wish } from "./types";
 import { nowIso, uid, ymd } from "./types";
 
 type Out = { col: Col; d: Collections[Col] }[];
@@ -28,7 +28,7 @@ export function demoData(): Out {
 
   const goals: Goal[] = [
     { id: "g_mac", kind: "wish", name: "MacBook Air M4", emoji: "💻", target: 160000, currency: "ETB", targetDate: dom(28, 4), status: "active", createdAt: c },
-    { id: "g_emergency", kind: "emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", status: "active", createdAt: c },
+    { id: "g_emergency", kind: "emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", accountId: "a_cbe", status: "active", createdAt: c },
     { id: "g_japan", kind: "other", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
   ];
   goals.forEach((g) => add("goals", g));
@@ -50,6 +50,14 @@ export function demoData(): Out {
     { id: "s_free", name: "Freelance", emoji: "🧑‍💻", amount: 300, currency: "USD", every: "irregular", accountId: "a_usd", active: true, createdAt: c, plan: [] },
   ];
   sources.forEach((x) => add("sources", x));
+  const debts: Debt[] = [
+    { id: "d_dawit", kind: "owe", who: "Dawit", amount: 20000, currency: "ETB", date: at(-40), due: at(12), note: "Laptop repair", createdAt: c },
+    { id: "d_hana", kind: "owed", who: "Hana", amount: 6000, currency: "ETB", date: at(-15), due: at(-2), createdAt: c },
+  ];
+  debts.forEach((d) => add("debts", d));
+  T("debt", 20000, "Started", at(-40), "a_cbe", { debtId: "d_dawit", flow: "in", note: "Borrowed from Dawit" });
+  T("debt", 8000, "Paid back", at(-10), "a_cbe", { debtId: "d_dawit", flow: "out", note: "Dawit" });
+  T("debt", 6000, "Started", at(-15), "a_cash", { debtId: "d_hana", flow: "out", note: "Lent to Hana" });
   for (const m of [-2, -1, 0]) {
     T("income", 300 * 157, "Salary", dom(1, m), "a_cbe", { note: "Converted from USD", sourceId: "s_main", orig: { amount: 300, currency: "USD" } });
     if (m < 0) T("income", 12000, "Salary", dom(25, m), "a_telebirr", { sourceId: "s_side" });
