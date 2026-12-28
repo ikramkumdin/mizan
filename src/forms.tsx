@@ -347,8 +347,8 @@ const billKeyFor = (b: Bill, day: string) => (b.every === "month" ? day.slice(0,
 const GOAL_EMOJI = ["🎯", "💻", "📷", "🛟", "✈️", "🗾", "🏝️", "⛰️", "🎨", "🎸", "🐎", "🏊", "🧶", "🏡", "🚗", "🎓", "💍", "🕋", "📱", "🛋️", "🌍"];
 function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wish?: Wish; goalKind?: GoalKind; close: () => void }) {
   const { put, del, txns, wishes, accounts, goals, me } = useData();
-  const startK: GoalKind = goal?.kind ?? (wish ? "wish" : startKind ?? "other");
-  const [f, setF] = useState<Goal>(goal ?? { id: uid("g_"), kind: startK, name: wish?.name ?? (startK === "emergency" ? "Emergency fund" : startK === "future" ? "Future & retirement" : ""), emoji: GOAL_KINDS[startK].emoji, target: wish?.price ?? 0, currency: wish?.currency ?? me.base, status: "active", createdAt: nowIso() });
+  const startK: GoalKind = goal?.kind ?? (wish?.trip ? "travel" : wish ? "wish" : startKind ?? "other");
+  const [f, setF] = useState<Goal>(goal ?? { id: uid("g_"), kind: startK, name: wish?.name ?? (startK === "emergency" ? "Emergency fund" : startK === "future" ? "Future & retirement" : ""), emoji: GOAL_KINDS[startK].emoji, target: wish?.price ?? 0, currency: wish?.currency ?? me.base, targetDate: wish?.trip?.startDate, status: "active", createdAt: nowIso() });
   const [target, setTarget] = useState(f.target ? String(f.target) : "");
   const linked = wishes.find((w) => w.goalId === f.id);
   const [wishId, setWishId] = useState<string>(wish?.id ?? linked?.id ?? "");
@@ -387,7 +387,7 @@ function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wis
           ))}</span>
           <small className="muted">{GOAL_KINDS[f.kind ?? "other"].hint}</small>
         </fieldset>
-        {f.kind === "wish" && (
+        {(f.kind === "wish" || (f.kind === "travel" && wishes.some((w) => w.trip))) && (
           <label className="f">From your wishlist
             <select value={wishId} onChange={(e) => {
               const w = wishes.find((x) => x.id === e.target.value); setWishId(e.target.value);

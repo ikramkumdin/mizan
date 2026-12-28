@@ -159,7 +159,7 @@ function WishCard({ w }: { w: Wish }) {
   return (
     <article className={`wish p-${w.priority}`}>
       <button className="wish-img" onClick={() => edit({ kind: "wish", wish: w })} aria-label={`Edit ${w.name}`}>
-        {w.image ? <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>🎁</span>}
+        {w.image ? <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>{w.trip ? "✈️" : "🎁"}</span>}
       </button>
       <div className="wish-body">
         <div className="wish-top">
@@ -167,6 +167,7 @@ function WishCard({ w }: { w: Wish }) {
           <button className="icon-btn sm" aria-label={`Edit ${w.name}`} onClick={() => edit({ kind: "wish", wish: w })}><Icon name="edit" size={17} /></button>
         </div>
         <h3>{w.name}</h3>
+        {w.trip && <p className="wish-trip">✈️ Trip planned in Hikaya{w.trip.startDate ? ` · ${fmtDay(w.trip.startDate, { day: "numeric", month: "short", year: "numeric" })}` : ""}</p>}
         <p className="wish-price">{w.price ? fmt(w.price, w.currency) : "No price yet"}</p>
         {w.note && <p className="muted small">{w.note}</p>}
         {g ? (
@@ -174,9 +175,9 @@ function WishCard({ w }: { w: Wish }) {
         ) : null}
         <div className="wish-btns">
           {!g && <button className="btn soft sm" onClick={() => edit({ kind: "goal", wish: w })}><Icon name="savings" size={15} /> Save for this</button>}
-          <button className="btn ghost sm" onClick={() => edit({ kind: "txn", type: "expense", wishId: w.id })}>Bought it</button>
-          <button className="btn ghost sm" onClick={() => put("wishes", { ...w, status: "completed", boughtOn: today() })}><Icon name="check" size={15} /> Completed</button>
-          {w.link && <a className="btn ghost sm" href={w.link} target="_blank" rel="noreferrer"><Icon name="link" size={15} /> Link</a>}
+          {!w.trip && <button className="btn ghost sm" onClick={() => edit({ kind: "txn", type: "expense", wishId: w.id })}>Bought it</button>}
+          <button className="btn ghost sm" onClick={() => put("wishes", { ...w, status: "completed", boughtOn: today() })}><Icon name="check" size={15} /> {w.trip ? "We went" : "Completed"}</button>
+          {w.link && <a className="btn ghost sm" href={w.link} target="_blank" rel="noreferrer"><Icon name="link" size={15} /> {w.trip ? "Open in Hikaya" : "Link"}</a>}
         </div>
       </div>
     </article>

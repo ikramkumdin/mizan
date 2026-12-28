@@ -129,6 +129,7 @@ export type Wish = {
   boughtOn?: string; // the day it was bought or completed
   createdAt: string;
   updatedAt?: string;
+  trip?: { journalId: string; destination?: string; startDate?: string; endDate?: string }; // a trip planned in Hikaya
   lf?: Record<string, unknown>; // Lifolio's side of the wish (photos, notes, story). The wishlist is shared with Lifolio: always keep it.
 };
 

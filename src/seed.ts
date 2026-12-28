@@ -43,6 +43,7 @@ export function demoData(): Out {
   const wishes: Wish[] = [
     { id: "w_mac", name: "MacBook Air M4", price: 160000, currency: "ETB", priority: "high", goalId: "g_mac", note: "For work and photo editing.", status: "want", createdAt: c },
     { id: "w_cam", name: "Mirrorless camera", price: 95000, currency: "ETB", priority: "medium", note: "Sony a6400 or similar.", status: "want", createdAt: c },
+    { id: "trip_demo", name: "Trip: Simien Mountains", price: 38000, currency: "ETB", priority: "high", note: "A trip I'm planning in Hikaya.", status: "want", trip: { journalId: "demo", destination: "Simien Mountains", startDate: at(60) }, createdAt: c },
     { id: "w_kindle", name: "Kindle Paperwhite", price: 14500, currency: "ETB", priority: "low", goalId: "g_kindle", status: "bought", boughtOn: at(-20), createdAt: c },
   ];
   wishes.forEach((w) => add("wishes", w));
