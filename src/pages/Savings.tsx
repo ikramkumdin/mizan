@@ -1,7 +1,8 @@
 import { useData } from "../store";
 import { useEdit } from "../forms";
 import { Bar, Empty, Icon, Ring } from "../ui";
-import { nowIso, today, uid, type Goal, type Wish } from "../types";
+import { GOAL_KINDS, nowIso, today, uid, type Goal, type GoalKind, type Wish } from "../types";
+import { avgMonthlySpend, goalKind } from "../lib/goals";
 import { fmt, goalSaved, perMonth, toBase } from "../lib/money";
 import { fmtDay } from "../lib/dates";
 
@@ -13,6 +14,8 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
   const want = wishes.filter((w) => w.status === "want").sort((a, b) => ({ high: 0, medium: 1, low: 2 })[a.priority] - ({ high: 0, medium: 1, low: 2 })[b.priority]);
   const done = wishes.filter((w) => w.status === "bought" || w.status === "completed").sort((a, b) => (b.boughtOn ?? "").localeCompare(a.boughtOn ?? ""));
   const dropped = wishes.filter((w) => w.status === "dropped");
+  const unsaved = want.filter((w) => !w.goalId || !goals.some((g) => g.id === w.goalId && g.status === "active"));
+  const avg = avgMonthlySpend(txns, accounts, goals, me, today());
   return (
     <div className="savings">
       <header className="page-head">
@@ -31,13 +34,43 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
         <button className="btn soft" onClick={() => edit({ kind: "txn", type: "saving" })}>Add money</button>
       </section>
 
-      <h2 className="sec-title">Goals</h2>
-      <div className="goals">
-        {active.map((g) => <GoalCard key={g.id} g={g} />)}
-        <button className="goal add" onClick={() => edit({ kind: "goal" })}><Icon name="plus" /> New goal<small>Emergency fund, Hajj, a car, school fees…</small></button>
-      </div>
-
-      {want.length > 0 && <p className="sec-title muted">💭 {want.length} thing{want.length > 1 ? "s" : ""} on your <a className="link" href="#/wishlist">wishlist</a>. “Save for this” turns a wish into a goal.</p>}
+      {(["emergency", "future", "wish", "other"] as GoalKind[]).map((k) => {
+        const list = active.filter((g) => goalKind(g, wishes) === k);
+        const meta = GOAL_KINDS[k];
+        const missing = !list.length && (k === "emergency" || k === "future");
+        if (!list.length && !missing && k !== "wish") return null;
+        return (
+          <section key={k} className={`goal-group gk-${k}`}>
+            <div className="gg-head">
+              <h2>{meta.emoji} {meta.label}</h2>
+              <small>{meta.hint}</small>
+            </div>
+            <div className="goals">
+              {list.map((g) => <GoalCard key={g.id} g={g} />)}
+              {missing && (
+                <button className="goal add suggest-goal" onClick={() => edit({ kind: "goal", goalKind: k })}>
+                  <span className="sg-emoji">{meta.emoji}</span>
+                  <b>{k === "emergency" ? "Start an emergency fund" : "Start saving for your future"}</b>
+                  <small>{k === "emergency" ? (avg > 0 ? `Aim for 3–6 months of spending: about ${fmt(avg * 3, me.base, { short: true })}–${fmt(avg * 6, me.base, { short: true })}.` : "Aim for 3–6 months of your spending.") : "Even a small amount every payday adds up over the years."}</small>
+                </button>
+              )}
+              {k === "wish" && unsaved.map((w) => (
+                <article key={w.id} className="goal wish-pending">
+                  <div className="wp-img">{w.image ? <img src={w.image} alt="" /> : <span>🎁</span>}</div>
+                  <div className="wp-body">
+                    <small>On your wishlist</small>
+                    <b>{w.name}</b>
+                    <span>{w.price ? fmt(w.price, w.currency) : "No price yet"}</span>
+                    <button className="btn soft sm" onClick={() => edit({ kind: "goal", wish: w })}><Icon name="savings" size={15} /> Save for this</button>
+                  </div>
+                </article>
+              ))}
+              {k === "wish" && !list.length && !unsaved.length && <p className="muted small">Add things to your <a className="link" href="#/wishlist">wishlist</a>, then save for them here.</p>}
+            </div>
+          </section>
+        );
+      })}
+      <button className="btn soft new-goal-btn" onClick={() => edit({ kind: "goal" })}><Icon name="plus" size={16} /> New goal</button>
       </> : <>
       <div className="wishes">
         {want.map((w) => <WishCard key={w.id} w={w} />)}
@@ -87,7 +120,7 @@ function GoalCard({ g }: { g: Goal }) {
   return (
     <article className={`goal ${ready ? "ready" : ""}`}>
       <header>
-        <Ring value={pct} size={70} stroke={7}><span className="g-emoji">{g.emoji}</span></Ring>
+        <Ring value={pct} size={70} stroke={7}>{linked[0]?.image ? <img className="g-photo" src={linked[0].image} alt="" /> : <span className="g-emoji">{g.emoji}</span>}</Ring>
         <div>
           <h3>{g.name}</h3>
           <p><b>{fmt(saved, g.currency)}</b> of {fmt(g.target, g.currency)}</p>

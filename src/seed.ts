@@ -27,9 +27,9 @@ export function demoData(): Out {
   accounts.forEach((a) => add("accounts", a));
 
   const goals: Goal[] = [
-    { id: "g_mac", name: "MacBook Air M4", emoji: "💻", target: 160000, currency: "ETB", targetDate: dom(28, 4), status: "active", createdAt: c },
-    { id: "g_emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", status: "active", createdAt: c },
-    { id: "g_japan", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
+    { id: "g_mac", kind: "wish", name: "MacBook Air M4", emoji: "💻", target: 160000, currency: "ETB", targetDate: dom(28, 4), status: "active", createdAt: c },
+    { id: "g_emergency", kind: "emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", status: "active", createdAt: c },
+    { id: "g_japan", kind: "other", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
   ];
   goals.forEach((g) => add("goals", g));
 

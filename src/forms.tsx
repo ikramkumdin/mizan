@@ -1,16 +1,17 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useData } from "./store";
 import { Icon, Sheet } from "./ui";
-import { AREAS, CURRENCIES, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Goal, type IncomeSource, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
+import { AREAS, CURRENCIES, GOAL_KINDS, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Goal, type GoalKind, type IncomeSource, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
 import { balances, fmt, goalSaved, rate } from "./lib/money";
 import { planSplit } from "./lib/income";
 import { photoToDataUrl } from "./lib/image";
+import { avgMonthlySpend } from "./lib/goals";
 import { fmtDay } from "./lib/dates";
 
 export type Edit =
   | { kind: "plan"; plan?: Plan; date?: string; occurrence?: string }
   | { kind: "txn"; type?: TxnType; txn?: Txn; date?: string; goalId?: string; billId?: string; wishId?: string; due?: string; preset?: Partial<Txn> }
-  | { kind: "goal"; goal?: Goal; wish?: Wish }
+  | { kind: "goal"; goal?: Goal; wish?: Wish; goalKind?: GoalKind }
   | { kind: "wish"; wish?: Wish }
   | { kind: "bill"; bill?: Bill }
   | { kind: "account"; account?: Account }
@@ -334,21 +335,48 @@ const billKeyFor = (b: Bill, day: string) => (b.every === "month" ? day.slice(0,
 
 /* ── goal ── */
 const GOAL_EMOJI = ["🎯", "💻", "📷", "🛟", "✈️", "🗾", "🏡", "🚗", "🎓", "💍", "🕋", "📱", "🛋️", "🌍"];
-function GoalForm({ goal, wish, close }: { goal?: Goal; wish?: Wish; close: () => void }) {
-  const { put, del, txns, wishes } = useData();
-  const [f, setF] = useState<Goal>(goal ?? { id: uid("g_"), name: wish?.name ?? "", emoji: wish ? "🎯" : "🎯", target: wish?.price ?? 0, currency: wish?.currency ?? "ETB", status: "active", createdAt: nowIso() });
+function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wish?: Wish; goalKind?: GoalKind; close: () => void }) {
+  const { put, del, txns, wishes, accounts, goals, me } = useData();
+  const startK: GoalKind = goal?.kind ?? (wish ? "wish" : startKind ?? "other");
+  const [f, setF] = useState<Goal>(goal ?? { id: uid("g_"), kind: startK, name: wish?.name ?? (startK === "emergency" ? "Emergency fund" : startK === "future" ? "Future & retirement" : ""), emoji: GOAL_KINDS[startK].emoji, target: wish?.price ?? 0, currency: wish?.currency ?? me.base, status: "active", createdAt: nowIso() });
   const [target, setTarget] = useState(f.target ? String(f.target) : "");
+  const linked = wishes.find((w) => w.goalId === f.id);
+  const [wishId, setWishId] = useState<string>(wish?.id ?? linked?.id ?? "");
   const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setF((x) => ({ ...x, [k]: v }));
   const used = !!goal && txns.some((t) => t.goalId === goal.id);
+  const avg = avgMonthlySpend(txns, accounts, goals, me, today());
+  const inCur = (v: number) => Math.round(v / rate(f.currency, me));
+  const freeWishes = wishes.filter((w) => w.status === "want" && (!w.goalId || w.goalId === f.id));
+  const pickKind = (k: GoalKind) => setF((x) => ({ ...x, kind: k, emoji: GOAL_KINDS[k].emoji, name: x.name || (k === "emergency" ? "Emergency fund" : k === "future" ? "Future & retirement" : x.name) }));
   return (
     <Sheet title={goal ? "Edit goal" : wish ? `Save for ${wish.name}` : "New savings goal"} onClose={close}>
       <form className="form" onSubmit={async (e) => {
         e.preventDefault();
         const t = num(target); if (!f.name.trim() || !t) return;
         await put("goals", { ...f, name: f.name.trim(), target: t, targetDate: f.targetDate || undefined });
-        if (wish) await put("wishes", { ...wish, goalId: f.id });
+        // link (or unlink) a wish
+        for (const w of wishes.filter((w) => w.goalId === f.id && w.id !== wishId)) await put("wishes", { ...w, goalId: undefined });
+        const w = wishes.find((x) => x.id === wishId);
+        if (w && w.goalId !== f.id) await put("wishes", { ...w, goalId: f.id });
         close();
       }}>
+        <fieldset className="f"><legend>What is it for?</legend>
+          <span className="chips">{(Object.keys(GOAL_KINDS) as GoalKind[]).map((k) => (
+            <button type="button" key={k} className={`chip ${f.kind === k ? "on" : ""}`} aria-pressed={f.kind === k} onClick={() => pickKind(k)}>{GOAL_KINDS[k].emoji} {GOAL_KINDS[k].label}</button>
+          ))}</span>
+          <small className="muted">{GOAL_KINDS[f.kind ?? "other"].hint}</small>
+        </fieldset>
+        {f.kind === "wish" && (
+          <label className="f">From your wishlist
+            <select value={wishId} onChange={(e) => {
+              const w = wishes.find((x) => x.id === e.target.value); setWishId(e.target.value);
+              if (w) { setF((x) => ({ ...x, name: x.name || w.name, currency: used ? x.currency : w.currency })); if (!num(target) && w.price) setTarget(String(w.price)); }
+            }}>
+              <option value="">Not linked to a wish</option>
+              {freeWishes.map((w) => <option key={w.id} value={w.id}>{w.name}{w.price ? ` · ${fmt(w.price, w.currency)}` : ""}</option>)}
+            </select>
+          </label>
+        )}
         <fieldset className="f"><legend>Icon</legend>
           <span className="chips emoji">{GOAL_EMOJI.map((em) => <button type="button" key={em} className={`chip ${f.emoji === em ? "on" : ""}`} aria-pressed={f.emoji === em} onClick={() => set("emoji", em)}>{em}</button>)}</span>
         </fieldset>
@@ -359,6 +387,17 @@ function GoalForm({ goal, wish, close }: { goal?: Goal; wish?: Wish; close: () =
             <select value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)} disabled={used}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
           </label>
         </div>
+        {f.kind === "emergency" && avg > 0 && (
+          <div className="suggest">
+            <p>You spend about <b>{fmt(avg, me.base)}</b> a month. A safe emergency fund is <b>3 to 6 months</b> of that.</p>
+            <span className="chips">{[3, 6].map((n) => <button type="button" key={n} className="chip" onClick={() => setTarget(String(inCur(avg * n)))}>{n} months · {fmt(inCur(avg * n), f.currency)}</button>)}</span>
+          </div>
+        )}
+        {f.kind === "future" && (
+          <div className="suggest">
+            <p>Long-term money grows best when it's regular. Many people put aside <b>10–15%</b> of every payment. Add it to your income's saving plan so it happens each payday.</p>
+          </div>
+        )}
         <label className="f">Reach it by<input type="date" value={f.targetDate ?? ""} onChange={(e) => set("targetDate", e.target.value)} /></label>
         <Foot onDelete={goal ? async () => {
           if (used && !confirm(`"${goal.name}" has savings in it. Deleting the goal also deletes those saving entries, and the money goes back to your accounts. Continue?`)) return;

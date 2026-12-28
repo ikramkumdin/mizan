@@ -77,8 +77,17 @@ export type IncomeSource = {
 
 export type Budget = { id: string; category: string; amount: number; createdAt: string }; // monthly, in ETB
 
+export type GoalKind = "emergency" | "future" | "wish" | "other";
+export const GOAL_KINDS: Record<GoalKind, { label: string; emoji: string; hint: string }> = {
+  emergency: { label: "Emergency fund", emoji: "🛟", hint: "For the unexpected: job loss, health, repairs." },
+  future: { label: "Future & retirement", emoji: "🌅", hint: "Long-term money for later in life." },
+  wish: { label: "Things I want", emoji: "🎁", hint: "Saving for something on your wishlist." },
+  other: { label: "Other goals", emoji: "🎯", hint: "Trips, school fees, a car, anything else." },
+};
+
 export type Goal = {
   id: string;
+  kind?: GoalKind;
   name: string;
   emoji: string;
   target: number;
@@ -139,6 +148,17 @@ export type ShopList = {
   note?: string;
 };
 
+/** the plan you make for each month (id is YYYY-MM) */
+export type MonthPlan = {
+  id: string;
+  income: { id: string; label: string; amount: number; sourceId?: string }[]; // in the base currency
+  saves: { goalId: string; amount: number }[]; // in each goal's currency
+  big: { id: string; title: string; amount?: number; date?: string; done: boolean; planId?: string }[];
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type Settings = { id: "me"; name?: string; base: Currency; rates: Partial<Record<Currency, number>>; seeded?: boolean; weekStart: 0 | 1 };
 
 export type Collections = {
@@ -152,10 +172,11 @@ export type Collections = {
   bills: Bill;
   lists: ShopList;
   sources: IncomeSource;
+  months: MonthPlan;
   settings: Settings;
 };
 export type Col = keyof Collections;
-export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "sources", "settings"];
+export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "sources", "months", "settings"];
 
 export const EXPENSE_CATS: Record<string, string> = {
   Food: "🍲", Groceries: "🧺", Transport: "🚕", Rent: "🏠", Utilities: "💡", "Phone & internet": "📶", Shopping: "🛍️", Health: "🩺",

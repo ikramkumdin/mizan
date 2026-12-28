@@ -34,10 +34,13 @@ export default function Calendar({ view, day }: { view: View; day: string }) {
             <button className="icon-btn" aria-label={`Next ${view}`} onClick={() => step(1)}><Icon name="next" /></button>
           </span>
         </div>
+        <span className="cal-actions">
+        <a className="btn soft sm" href={`#/month/${day.slice(0, 7)}`}><Icon name="flag" size={15} /> Month plan</a>
         <span className="seg" role="tablist" aria-label="Calendar view">
           {(["month", "week", "day"] as View[]).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => to(v, day)}>{v[0].toUpperCase() + v.slice(1)}</button>
           ))}
+        </span>
         </span>
       </header>
 

@@ -89,7 +89,7 @@ export function TxnRow({ t, showDate }: { t: Txn; showDate?: boolean }) {
 }
 
 export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
-  const { plans, put, txns, bills, accounts, goals, me, sources, lists } = useData();
+  const { plans, put, txns, bills, accounts, goals, me, sources, lists, months } = useData();
   const edit = useEdit();
   const list = plansOn(plans, day);
   const shops = lists.filter((l) => l.needBy === day && !(l.items.length && l.items.every((i) => i.done)));
@@ -111,6 +111,17 @@ export function DayPanel({ day, compact }: { day: string; compact?: boolean }) {
         </header>
         <FocusList scope="day" k={day} title={day === t ? "Today's focus" : "Focus"} placeholder={day === t ? "One thing that would make today great" : "Main focus for this day"} />
       </div>
+
+      {day.slice(8) === "04" && (() => {
+        const ym = day.slice(0, 7), planned = months.some((m) => m.id === ym);
+        return (
+          <a className={`dp-planday ${planned ? "planned" : ""}`} href={`#/month/${ym}`}>
+            <span>🗓️</span>
+            <span><b>Monthly planning day</b><small>{planned ? "This month is planned. See how it's going." : "Plan what's coming in, what you'll save and the big things."}</small></span>
+            <Icon name="arrow" size={16} />
+          </a>
+        );
+      })()}
 
       <div className="dp-sec">
         <div className="dp-sec-head">

@@ -6,6 +6,7 @@ import { AREAS, EXPENSE_CATS, today, type Area } from "../types";
 import { isDoneOn, plansOn, toggleOn } from "../lib/plans";
 import { balances, dayTotals, fmt, goalSaved, monthTotals, toBase, upcomingBills } from "../lib/money";
 import { IncomeCard } from "./Income";
+import { MonthPlanCard } from "./MonthPlan";
 import { dayName, daysInMonth, fmtDay, fmtTime, relDay, weekDays } from "../lib/dates";
 
 export default function Overview() {
@@ -71,6 +72,8 @@ export default function Overview() {
           </div>
         </div>
       </section>
+
+      <MonthPlanCard />
 
       <div className="ov-grid">
         <section className="card ov-today">

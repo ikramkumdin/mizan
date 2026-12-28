@@ -10,6 +10,7 @@ import { addMonths, daysInMonth, fmtMonth } from "../lib/dates";
 export function MoreMenu() {
   const { user, me, mode } = useData();
   const items: [string, string, string, string][] = [
+    ["flag", "Monthly plan", "What's coming in, saving, big things", "#/month"],
     ["chart", "Reports", "Trends, categories, savings rate", "#/reports"],
     ["list", "Shopping", "Lists by date, type and who they're for", "#/lists"],
     ["heart", "Wishlist", "Things you want, and saving for them", "#/wishlist"],

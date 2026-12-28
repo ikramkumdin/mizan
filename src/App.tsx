@@ -10,6 +10,7 @@ import Money from "./pages/Money";
 import Savings from "./pages/Savings";
 import { MoreMenu, Reports, Settings, SignIn } from "./pages/More";
 import Shopping from "./pages/Shopping";
+import MonthPlanPage from "./pages/MonthPlan";
 
 const NAV: [string, string, string, string][] = [
   ["home", "Overview", "overview", "#/"],
@@ -18,6 +19,7 @@ const NAV: [string, string, string, string][] = [
   ["savings", "Savings", "savings", "#/savings"],
 ];
 const MORE: [string, string, string, string][] = [
+  ["month", "Monthly plan", "flag", "#/month"],
   ["reports", "Reports", "chart", "#/reports"],
   ["lists", "Shopping", "list", "#/lists"],
   ["wishlist", "Wishlist", "heart", "#/wishlist"],
@@ -44,13 +46,14 @@ function Shell() {
   else if (page === "money") body = <Money tab={(["activity", "income", "accounts", "budgets", "bills"].includes(r[1]) ? r[1] : "activity") as "activity"} ym={isMonth(r[2]) ? r[2] : t.slice(0, 7)} />;
   else if (page === "savings") body = <Savings />;
   else if (page === "wishlist") body = <Savings show="wishes" />;
+  else if (page === "month") body = <MonthPlanPage key={r[1]} ym={isMonth(r[1]) ? r[1] : t.slice(0, 7)} />;
   else if (page === "reports") body = <Reports ym={isMonth(r[1]) ? r[1] : t.slice(0, 7)} />;
   else if (page === "lists") body = <Shopping />;
   else if (page === "settings") body = <Settings />;
   else if (page === "more") body = <MoreMenu />;
   else body = <Overview />;
   const on = (k: string) => (k === page || (k === "money" && false) ? "on" : "");
-  const moreOn = ["more", "reports", "lists", "settings", "wishlist"].includes(page);
+  const moreOn = ["more", "reports", "lists", "settings", "wishlist", "month"].includes(page);
   const addDate = page === "plan" && isDay(r[2]) ? r[2] : undefined;
   const initials = (me.name ?? user?.displayName ?? "M").trim()[0]?.toUpperCase();
 
@@ -83,7 +86,7 @@ function Shell() {
         {body}
       </main>
 
-      <button className="fab" aria-label="Add" onClick={() => edit({ kind: "quick", date: addDate })}><Icon name="plus" size={26} /></button>
+      {page !== "month" && <button className="fab" aria-label="Add" onClick={() => edit({ kind: "quick", date: addDate })}><Icon name="plus" size={26} /></button>}
       <nav className="tabs" aria-label="Main">
         {NAV.map(([k, l, i, h]) => <a key={k} href={h} className={on(k)} aria-current={on(k) ? "page" : undefined}><Icon name={i} size={22} /><span>{l}</span></a>)}
         <a href="#/more" className={moreOn ? "on" : ""} aria-current={moreOn ? "page" : undefined}><Icon name="more" size={22} /><span>More</span></a>
