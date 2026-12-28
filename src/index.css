@@ -692,3 +692,9 @@ h1 { color: var(--forest); }
 .wish-photo img, .wish-photo-empty { flex: none; width: 96px; height: 96px; border-radius: 16px; object-fit: cover; background: linear-gradient(135deg, #efe4d2, #e4e9df); display: grid; place-items: center; font-size: 34px; border: 1px solid var(--line); }
 .wish-photo-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wish-photo-btns label.btn { cursor: pointer; }
+
+.wish-top { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px 0 0; }
+.done-tag { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 99px; margin-right: 6px; background: #e4ede0; color: var(--pos); }
+.done-tag.completed { background: #f0e2c9; color: var(--sav); }
+.seg-4 { display: grid; grid-template-columns: repeat(4, auto); border-radius: 18px; }
+@media (max-width: 860px) { .seg-4 { grid-template-columns: 1fr 1fr; } .seg-4 button { border-radius: 14px; } }

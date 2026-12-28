@@ -364,6 +364,16 @@ function WishForm({ wish, close }: { wish?: Wish; close: () => void }) {
           <label className="f">Price<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" /></label>
           <label className="f">Currency<select value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
+        {wish && (
+          <fieldset className="f"><legend>Status</legend>
+            <span className="seg seg-4">{([["want", "Want it"], ["bought", "Bought"], ["completed", "Completed"], ["dropped", "No longer want"]] as const).map(([v, l]) => (
+              <button type="button" key={v} className={f.status === v ? "on" : ""} aria-pressed={f.status === v} onClick={() => setF((x) => ({ ...x, status: v, boughtOn: v === "bought" || v === "completed" ? x.boughtOn ?? today() : undefined }))}>{l}</button>
+            ))}</span>
+          </fieldset>
+        )}
+        {wish && (f.status === "bought" || f.status === "completed") && (
+          <label className="f">{f.status === "bought" ? "Bought on" : "Completed on"}<input type="date" value={f.boughtOn ?? today()} onChange={(e) => set("boughtOn", e.target.value || undefined)} /></label>
+        )}
         <fieldset className="f"><legend>Priority</legend>
           <span className="seg">{(["low", "medium", "high"] as const).map((p) => <button type="button" key={p} className={f.priority === p ? "on" : ""} aria-pressed={f.priority === p} onClick={() => set("priority", p)}>{p[0].toUpperCase() + p.slice(1)}</button>)}</span>
         </fieldset>

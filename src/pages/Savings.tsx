@@ -11,7 +11,8 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
   const active = goals.filter((g) => g.status !== "spent");
   const total = active.reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
   const want = wishes.filter((w) => w.status === "want").sort((a, b) => ({ high: 0, medium: 1, low: 2 })[a.priority] - ({ high: 0, medium: 1, low: 2 })[b.priority]);
-  const bought = wishes.filter((w) => w.status === "bought");
+  const done = wishes.filter((w) => w.status === "bought" || w.status === "completed").sort((a, b) => (b.boughtOn ?? "").localeCompare(a.boughtOn ?? ""));
+  const dropped = wishes.filter((w) => w.status === "dropped");
   return (
     <div className="savings">
       <header className="page-head">
@@ -42,10 +43,16 @@ export default function Savings({ show = "goals" }: { show?: "goals" | "wishes" 
         {want.map((w) => <WishCard key={w.id} w={w} />)}
       </div>
       {!want.length && <Empty icon="heart">Add things you'd love to have. “Save for this” turns a wish into a goal with its own progress.</Empty>}
-      {bought.length > 0 && (
+      {done.length > 0 && (
+        <details className="bought" open>
+          <summary>Done ({done.length})</summary>
+          <ul>{done.map((w) => <li key={w.id}><button onClick={() => edit({ kind: "wish", wish: w })}><span className={`done-tag ${w.status}`}>{w.status === "bought" ? "Bought" : "Completed"}</span> {w.name} <small>{w.price ? fmt(w.price, w.currency) : ""}{w.boughtOn ? ` · ${fmtDay(w.boughtOn, { day: "numeric", month: "short", year: "numeric" })}` : ""}</small></button></li>)}</ul>
+        </details>
+      )}
+      {dropped.length > 0 && (
         <details className="bought">
-          <summary>Bought ({bought.length})</summary>
-          <ul>{bought.map((w) => <li key={w.id}><button onClick={() => edit({ kind: "wish", wish: w })}>✓ {w.name} <small>{fmt(w.price, w.currency)}{w.boughtOn ? ` · ${fmtDay(w.boughtOn, { day: "numeric", month: "short" })}` : ""}</small></button></li>)}</ul>
+          <summary>No longer want ({dropped.length})</summary>
+          <ul>{dropped.map((w) => <li key={w.id}><button onClick={() => edit({ kind: "wish", wish: w })}>{w.name} <small>{w.price ? fmt(w.price, w.currency) : ""}</small></button></li>)}</ul>
         </details>
       )}
       </>}
@@ -107,7 +114,7 @@ function GoalCard({ g }: { g: Goal }) {
 }
 
 function WishCard({ w }: { w: Wish }) {
-  const { goals, txns, accounts, me } = useData();
+  const { goals, txns, accounts, me, put } = useData();
   const edit = useEdit();
   const g = goals.find((x) => x.id === w.goalId);
   const saved = g ? goalSaved(g, txns, accounts, me) : 0;
@@ -117,7 +124,10 @@ function WishCard({ w }: { w: Wish }) {
         {w.image ? <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>🎁</span>}
       </button>
       <div className="wish-body">
-        <span className={`prio ${w.priority}`}>{w.priority}</span>
+        <div className="wish-top">
+          <span className={`prio ${w.priority}`}>{w.priority}</span>
+          <button className="icon-btn sm" aria-label={`Edit ${w.name}`} onClick={() => edit({ kind: "wish", wish: w })}><Icon name="edit" size={17} /></button>
+        </div>
         <h3>{w.name}</h3>
         <p className="wish-price">{w.price ? fmt(w.price, w.currency) : "No price yet"}</p>
         {w.note && <p className="muted small">{w.note}</p>}
@@ -127,6 +137,7 @@ function WishCard({ w }: { w: Wish }) {
         <div className="wish-btns">
           {!g && <button className="btn soft sm" onClick={() => edit({ kind: "goal", wish: w })}><Icon name="savings" size={15} /> Save for this</button>}
           <button className="btn ghost sm" onClick={() => edit({ kind: "txn", type: "expense", wishId: w.id })}>Bought it</button>
+          <button className="btn ghost sm" onClick={() => put("wishes", { ...w, status: "completed", boughtOn: today() })}><Icon name="check" size={15} /> Completed</button>
           {w.link && <a className="btn ghost sm" href={w.link} target="_blank" rel="noreferrer"><Icon name="link" size={15} /> Link</a>}
         </div>
       </div>

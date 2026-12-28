@@ -98,8 +98,8 @@ export type Wish = {
   image?: string; // uploaded photo (small JPEG data URL) or an older image address
   note?: string;
   goalId?: string;
-  status: "want" | "bought" | "dropped";
-  boughtOn?: string;
+  status: "want" | "bought" | "completed" | "dropped"; // completed: an experience you had (a trip, a course)
+  boughtOn?: string; // the day it was bought or completed
   createdAt: string;
 };
 
