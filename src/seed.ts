@@ -1,0 +1,117 @@
+import type { Account, Bill, Budget, Col, Collections, Focus, Goal, Plan, ShopList, Txn, Wish } from "./types";
+import { nowIso, uid, ymd } from "./types";
+
+type Out = { col: Col; d: Collections[Col] }[];
+const at = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return ymd(d); };
+const dom = (day: number, monthOffset = 0) => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth() + monthOffset, 1); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return ymd(d); };
+const c = nowIso();
+
+export function starterData(): Out {
+  const accounts: Account[] = [
+    { id: "a_cash", name: "Cash", type: "cash", currency: "ETB", opening: 0, color: "#6f8f5f", createdAt: c },
+    { id: "a_cbe", name: "CBE", type: "bank", currency: "ETB", opening: 0, color: "#7a4e8a", createdAt: c },
+    { id: "a_telebirr", name: "telebirr", type: "mobile", currency: "ETB", opening: 0, color: "#2d7fc1", createdAt: c },
+  ];
+  return accounts.map((d) => ({ col: "accounts", d }));
+}
+
+export function demoData(): Out {
+  const out: Out = [];
+  const add = <K extends Col>(col: K, d: Collections[K]) => out.push({ col, d });
+  const accounts: Account[] = [
+    { id: "a_cash", name: "Cash", type: "cash", currency: "ETB", opening: 14200, color: "#6f8f5f", createdAt: c },
+    { id: "a_cbe", name: "CBE", type: "bank", currency: "ETB", opening: 52000, color: "#7a4e8a", createdAt: c },
+    { id: "a_telebirr", name: "telebirr", type: "mobile", currency: "ETB", opening: 9800, color: "#2d7fc1", createdAt: c },
+    { id: "a_usd", name: "Payoneer", type: "bank", currency: "USD", opening: 420, color: "#c18b62", createdAt: c },
+  ];
+  accounts.forEach((a) => add("accounts", a));
+
+  const goals: Goal[] = [
+    { id: "g_mac", name: "MacBook Air M4", emoji: "💻", target: 160000, currency: "ETB", targetDate: dom(28, 4), status: "active", createdAt: c },
+    { id: "g_emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", status: "active", createdAt: c },
+    { id: "g_japan", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
+  ];
+  goals.forEach((g) => add("goals", g));
+
+  const wishes: Wish[] = [
+    { id: "w_mac", name: "MacBook Air M4", price: 160000, currency: "ETB", priority: "high", goalId: "g_mac", note: "For work and photo editing.", status: "want", createdAt: c },
+    { id: "w_cam", name: "Mirrorless camera", price: 95000, currency: "ETB", priority: "medium", note: "Sony a6400 or similar.", status: "want", createdAt: c },
+    { id: "w_kindle", name: "Kindle Paperwhite", price: 14500, currency: "ETB", priority: "low", status: "bought", boughtOn: at(-20), createdAt: c },
+  ];
+  wishes.forEach((w) => add("wishes", w));
+
+  const T = (type: Txn["type"], amount: number, category: string, date: string, accountId: string, more: Partial<Txn> = {}) =>
+    add("txns", { id: uid("t_"), type, amount, category, date, accountId, createdAt: c, ...more });
+  for (const m of [-2, -1, 0]) {
+    T("income", 48000, "Salary", dom(1, m), "a_cbe", { note: "Monthly salary" });
+    T("expense", 15000, "Rent", dom(5, m), "a_cbe", { billId: "b_rent" });
+    T("saving", 8000, "Savings", dom(2, m), "a_cbe", { goalId: "g_mac", note: "Monthly MacBook saving" });
+    T("saving", 5000, "Savings", dom(2, m), "a_cbe", { goalId: "g_emergency" });
+    T("saving", 50, "Savings", dom(3, m), "a_usd", { goalId: "g_japan" });
+    if (m < 0) {
+      T("expense", 1500, "Phone & internet", dom(10, m), "a_telebirr", { billId: "b_net" });
+      T("income", 300, "Freelance", dom(18, m), "a_usd", { note: "Terraform review" });
+    }
+  }
+  const spend: [string, number, string, number][] = [
+    ["Groceries", 2300, "a_cash", -1], ["Coffee", 180, "a_cash", -1], ["Transport", 450, "a_telebirr", -2], ["Food", 850, "a_telebirr", -3],
+    ["Fun", 1200, "a_cbe", -4], ["Giving", 1000, "a_cash", -5], ["Groceries", 1900, "a_cash", -7], ["Transport", 300, "a_telebirr", -8],
+    ["Coffee", 140, "a_cash", -9], ["Health", 650, "a_cbe", -11], ["Shopping", 3200, "a_cbe", -13], ["Food", 1250, "a_telebirr", -15],
+    ["Groceries", 2600, "a_cash", -18], ["Transport", 520, "a_telebirr", -22], ["Food", 900, "a_cash", -26], ["Shopping", 2400, "a_cbe", -33],
+    ["Groceries", 2100, "a_cash", -38], ["Fun", 900, "a_cbe", -45], ["Education", 3500, "a_cbe", -50], ["Coffee", 160, "a_cash", 0],
+  ];
+  for (const [cat, amt, acc, day] of spend) T("expense", amt, cat, at(day), acc);
+  T("transfer", 3000, "Transfer", at(-6), "a_cbe", { toAccountId: "a_cash", note: "ATM" });
+
+  const budgets: [string, number][] = [["Food", 6000], ["Groceries", 9000], ["Transport", 2500], ["Shopping", 5000], ["Coffee", 800], ["Fun", 2500], ["Giving", 2000], ["Health", 2000]];
+  budgets.forEach(([category, amount]) => add("budgets", { id: uid("bu_"), category, amount, createdAt: c } as Budget));
+
+  const bills: Bill[] = [
+    { id: "b_rent", name: "Rent", amount: 15000, currency: "ETB", category: "Rent", every: "month", day: 5, accountId: "a_cbe", paid: {}, createdAt: c },
+    { id: "b_net", name: "Home internet", amount: 1500, currency: "ETB", category: "Phone & internet", every: "month", day: 10, accountId: "a_telebirr", paid: {}, createdAt: c },
+    { id: "b_gym", name: "Gym", amount: 1200, currency: "ETB", category: "Health", every: "month", day: 1, accountId: "a_cash", paid: {}, createdAt: c },
+    { id: "b_spotify", name: "Spotify", amount: 6, currency: "USD", category: "Subscriptions", every: "month", day: 22, accountId: "a_usd", paid: {}, createdAt: c },
+  ];
+  const ym = (m: number) => dom(1, m).slice(0, 7);
+  bills[0].paid = { [ym(-2)]: "x", [ym(-1)]: "x", [ym(0)]: "x" };
+  bills[1].paid = { [ym(-2)]: "x", [ym(-1)]: "x" };
+  bills.forEach((b) => add("bills", b));
+
+  const P = (title: string, date: string, area: Plan["area"], more: Partial<Plan> = {}) =>
+    add("plans", { id: uid("p_"), title, date, area, repeat: "none", done: false, createdAt: c, ...more });
+  P("Morning run", at(-20), "health", { start: "06:30", end: "07:15", repeat: "weekdays", doneOn: [at(-1), at(-2), at(-3)] });
+  P("Team stand-up", at(-20), "work", { start: "10:00", end: "10:15", repeat: "weekdays" });
+  P("Deep work: infra tickets", at(-20), "work", { start: "10:30", end: "13:00", repeat: "weekdays" });
+  P("Read 20 pages", at(-20), "learning", { start: "21:00", repeat: "daily", doneOn: [at(-1), at(-2)] });
+  P("Call Mom", at(-14), "family", { start: "19:00", repeat: "weekly" });
+  P("Weekly groceries", at(-12), "home", { start: "10:00", repeat: "weekly" });
+  P("Review budget", at(-12), "money", { start: "20:00", repeat: "weekly" });
+  P("Detection engineering course: module 4", at(0), "learning", { start: "17:00", end: "18:30" });
+  P("Dentist", at(2), "health", { start: "15:00" });
+  P("Coffee with Hana", at(1), "life", { start: "16:30" });
+  P("Ship MIZAN planner", at(3), "work", { notes: "Calendar, day sheet, money on the calendar." });
+  P("Family lunch", at(5), "family", { start: "13:00" });
+  P("Weekend hike: Entoto", at(6), "life", { start: "07:00" });
+  P("Renew passport", at(-2), "life", { done: true });
+
+  const wk = (() => { const d = new Date(); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${String(Math.ceil(((+t - +y0) / 864e5 + 1) / 7)).padStart(2, "0")}`; })();
+  const F = (scope: Focus["scope"], key: string, text: string, done = false) => add("focus", { id: uid("f_"), scope, key, text, done, createdAt: c });
+  F("month", dom(1).slice(0, 7), "Save 13,000 ETB toward goals", true);
+  F("month", dom(1).slice(0, 7), "Finish the detection engineering course");
+  F("month", dom(1).slice(0, 7), "No eating out on weekdays");
+  F("week", wk, "Ship the MIZAN planner");
+  F("week", wk, "3 runs");
+  F("day", at(0), "Finish module 4 before dinner");
+
+  const list: ShopList = {
+    id: "l_groceries", name: "Groceries", emoji: "🧺", budget: 2500, createdAt: c,
+    items: [
+      { id: uid("i"), name: "Teff (5 kg)", est: 650, done: false },
+      { id: uid("i"), name: "Onions & tomatoes", est: 250, done: true, actual: 230 },
+      { id: uid("i"), name: "Olive oil", est: 900, done: false },
+      { id: uid("i"), name: "Coffee beans", est: 400, done: false },
+    ],
+  };
+  add("lists", list);
+  return out;
+}

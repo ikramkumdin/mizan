@@ -1,0 +1,134 @@
+import { useData } from "../store";
+import { useEdit } from "../forms";
+import { Bar, Empty, Icon, Ring } from "../ui";
+import { nowIso, today, uid, type Goal, type Wish } from "../types";
+import { fmt, goalSaved, perMonth, toBase } from "../lib/money";
+import { fmtDay } from "../lib/dates";
+
+export default function Savings() {
+  const { goals, wishes, txns, accounts, me } = useData();
+  const edit = useEdit();
+  const active = goals.filter((g) => g.status !== "spent");
+  const total = active.reduce((s, g) => s + toBase(goalSaved(g, txns, accounts, me), g.currency, me), 0);
+  const want = wishes.filter((w) => w.status === "want").sort((a, b) => ({ high: 0, medium: 1, low: 2 })[a.priority] - ({ high: 0, medium: 1, low: 2 })[b.priority]);
+  const bought = wishes.filter((w) => w.status === "bought");
+  return (
+    <div className="savings">
+      <header className="page-head">
+        <div>
+          <h1>Savings & wishes</h1>
+          <p>Turn the things you want into plans you can reach.</p>
+        </div>
+        <button className="btn primary" onClick={() => edit({ kind: "goal" })}><Icon name="plus" size={18} /> Goal</button>
+      </header>
+
+      <section className="save-hero card">
+        <Icon name="savings" size={30} />
+        <div><small>Set aside in goals</small><b>{fmt(total, me.base)}</b></div>
+        <button className="btn soft" onClick={() => edit({ kind: "txn", type: "saving" })}>Add money</button>
+      </section>
+
+      <h2 className="sec-title">Goals</h2>
+      <div className="goals">
+        {active.map((g) => <GoalCard key={g.id} g={g} />)}
+        <button className="goal add" onClick={() => edit({ kind: "goal" })}><Icon name="plus" /> New goal<small>Emergency fund, Hajj, a car, school fees…</small></button>
+      </div>
+
+      <div className="card-head sec-title">
+        <h2>Wishlist</h2>
+        <button className="btn soft sm" onClick={() => edit({ kind: "wish" })}><Icon name="plus" size={16} /> Wish</button>
+      </div>
+      <div className="wishes">
+        {want.map((w) => <WishCard key={w.id} w={w} />)}
+      </div>
+      {!want.length && <Empty icon="heart">Add things you'd love to have. “Save for this” turns a wish into a goal with its own progress.</Empty>}
+      {bought.length > 0 && (
+        <details className="bought">
+          <summary>Bought ({bought.length})</summary>
+          <ul>{bought.map((w) => <li key={w.id}><button onClick={() => edit({ kind: "wish", wish: w })}>✓ {w.name} <small>{fmt(w.price, w.currency)}{w.boughtOn ? ` · ${fmtDay(w.boughtOn, { day: "numeric", month: "short" })}` : ""}</small></button></li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function GoalCard({ g }: { g: Goal }) {
+  const { txns, accounts, me, wishes, put, putMany } = useData();
+  const edit = useEdit();
+  const saved = goalSaved(g, txns, accounts, me);
+  const pct = (saved / g.target) * 100;
+  const left = Math.max(0, g.target - saved);
+  const pm = perMonth(left, g.targetDate, today());
+  const linked = wishes.filter((w) => w.goalId === g.id && w.status === "want");
+  const ready = saved >= g.target;
+  const buy = async (w: Wish) => {
+    const price = w.currency === g.currency ? w.price : toBase(w.price, w.currency, me) / (me.rates[g.currency] ?? 1);
+    const fromGoal = Math.min(price, saved);
+    const rest = Math.round((price - fromGoal) * 100) / 100;
+    const msg = rest > 0
+      ? `${w.name} costs ${fmt(price, g.currency)}. Use the ${fmt(fromGoal, g.currency)} in this goal, and record the other ${fmt(rest, g.currency)} from one of your accounts?`
+      : `Record buying ${w.name} for ${fmt(price, g.currency)} with the money in this goal?`;
+    if (!confirm(msg)) return;
+    await putMany([
+      { col: "txns", d: { id: uid("t_"), type: "expense", amount: Math.round(fromGoal * 100) / 100, category: "Shopping", date: today(), note: w.name, goalId: g.id, wishId: w.id, createdAt: nowIso() } },
+      { col: "wishes", d: { ...w, status: "bought", boughtOn: today() } },
+    ]);
+    if (fromGoal >= saved - 0.5) await put("goals", { ...g, status: "spent" });
+    if (rest > 0) edit({ kind: "txn", type: "expense", date: today(), preset: { amount: rest, category: "Shopping", note: `${w.name} (rest of the price)` } });
+  };
+  return (
+    <article className={`goal ${ready ? "ready" : ""}`}>
+      <header>
+        <Ring value={pct} size={70} stroke={7}><span className="g-emoji">{g.emoji}</span></Ring>
+        <div>
+          <h3>{g.name}</h3>
+          <p><b>{fmt(saved, g.currency)}</b> of {fmt(g.target, g.currency)}</p>
+        </div>
+        <button className="icon-btn" aria-label={`Edit ${g.name}`} onClick={() => edit({ kind: "goal", goal: g })}><Icon name="edit" size={18} /></button>
+      </header>
+      <Bar value={pct} tone={ready ? "good" : undefined} />
+      <p className="g-meta">
+        {ready ? <b className="ready-tag">🎉 Goal reached!</b> : <>{Math.round(pct)}% · {fmt(left, g.currency)} to go</>}
+        {!ready && pm && <> · <b>{fmt(Math.ceil(pm), g.currency)}/month</b> to make it by {fmtDay(g.targetDate!, { month: "short", year: "numeric" })}</>}
+      </p>
+      {linked.map((w) => (
+        <div key={w.id} className="g-wish">
+          <span>For: <b>{w.name}</b> · {fmt(w.price, w.currency)}</span>
+          {ready && <button className="btn primary sm" onClick={() => buy(w)}>Buy it</button>}
+        </div>
+      ))}
+      <div className="g-btns">
+        <button className="btn soft sm" onClick={() => edit({ kind: "txn", type: "saving", goalId: g.id })}><Icon name="plus" size={15} /> Add money</button>
+        {saved > 0 && <button className="btn ghost sm" onClick={() => edit({ kind: "txn", type: "income", goalId: g.id })}>Take out</button>}
+      </div>
+    </article>
+  );
+}
+
+function WishCard({ w }: { w: Wish }) {
+  const { goals, txns, accounts, me } = useData();
+  const edit = useEdit();
+  const g = goals.find((x) => x.id === w.goalId);
+  const saved = g ? goalSaved(g, txns, accounts, me) : 0;
+  return (
+    <article className={`wish p-${w.priority}`}>
+      <button className="wish-img" onClick={() => edit({ kind: "wish", wish: w })} aria-label={`Edit ${w.name}`}>
+        {w.image ? <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>🎁</span>}
+      </button>
+      <div className="wish-body">
+        <span className={`prio ${w.priority}`}>{w.priority}</span>
+        <h3>{w.name}</h3>
+        <p className="wish-price">{w.price ? fmt(w.price, w.currency) : "No price yet"}</p>
+        {w.note && <p className="muted small">{w.note}</p>}
+        {g ? (
+          <div className="wish-goal"><Bar value={(saved / g.target) * 100} /><small>{g.emoji} {fmt(saved, g.currency)} saved · {Math.round((saved / g.target) * 100)}%</small></div>
+        ) : null}
+        <div className="wish-btns">
+          {!g && <button className="btn soft sm" onClick={() => edit({ kind: "goal", wish: w })}><Icon name="savings" size={15} /> Save for this</button>}
+          <button className="btn ghost sm" onClick={() => edit({ kind: "txn", type: "expense", wishId: w.id })}>Bought it</button>
+          {w.link && <a className="btn ghost sm" href={w.link} target="_blank" rel="noreferrer"><Icon name="link" size={15} /> Link</a>}
+        </div>
+      </div>
+    </article>
+  );
+}

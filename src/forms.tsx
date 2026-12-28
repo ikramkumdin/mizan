@@ -1,0 +1,391 @@
+import { createContext, useContext, useState, type FormEvent, type ReactNode } from "react";
+import { useData } from "./store";
+import { Icon, Sheet } from "./ui";
+import { AREAS, CURRENCIES, EXPENSE_CATS, INCOME_CATS, REPEATS, nowIso, today, uid, type Account, type AccountType, type Area, type Bill, type Budget, type Currency, type Goal, type Plan, type Repeat, type Txn, type TxnType, type Wish } from "./types";
+import { balances, fmt, goalSaved } from "./lib/money";
+import { fmtDay } from "./lib/dates";
+
+export type Edit =
+  | { kind: "plan"; plan?: Plan; date?: string; occurrence?: string }
+  | { kind: "txn"; type?: TxnType; txn?: Txn; date?: string; goalId?: string; billId?: string; wishId?: string; due?: string; preset?: Partial<Txn> }
+  | { kind: "goal"; goal?: Goal; wish?: Wish }
+  | { kind: "wish"; wish?: Wish }
+  | { kind: "bill"; bill?: Bill }
+  | { kind: "account"; account?: Account }
+  | { kind: "budget"; budget?: Budget }
+  | { kind: "quick"; date?: string };
+
+const EditCtx = createContext<(e: Edit | null) => void>(() => {});
+export const useEdit = () => useContext(EditCtx);
+
+export function EditProvider({ children }: { children: ReactNode }) {
+  const [e, setE] = useState<Edit | null>(null);
+  const close = () => setE(null);
+  return (
+    <EditCtx.Provider value={setE}>
+      {children}
+      {e?.kind === "plan" && <PlanForm {...e} close={close} />}
+      {e?.kind === "txn" && <TxnForm {...e} close={close} />}
+      {e?.kind === "goal" && <GoalForm {...e} close={close} />}
+      {e?.kind === "wish" && <WishForm {...e} close={close} />}
+      {e?.kind === "bill" && <BillForm {...e} close={close} />}
+      {e?.kind === "account" && <AccountForm {...e} close={close} />}
+      {e?.kind === "budget" && <BudgetForm {...e} close={close} />}
+      {e?.kind === "quick" && <Quick date={e.date} open={setE} close={close} />}
+    </EditCtx.Provider>
+  );
+}
+
+const num = (s: string) => Number(String(s).replace(/[, ]/g, "")) || 0;
+
+function Foot({ onDelete, label = "Save", busy }: { onDelete?: () => void; label?: string; busy?: boolean }) {
+  return (
+    <div className="sheet-foot">
+      {onDelete && <button type="button" className="btn ghost danger" onClick={onDelete}><Icon name="trash" size={16} /> Delete</button>}
+      <span className="grow" />
+      <button className="btn primary" disabled={busy}>{label}</button>
+    </div>
+  );
+}
+
+/* ── quick add ── */
+function Quick({ date, open, close }: { date?: string; open: (e: Edit) => void; close: () => void }) {
+  const d = date ?? today();
+  const items: [string, string, string, Edit][] = [
+    ["calendar", "Plan something", "Work, life, health…", { kind: "plan", date: d }],
+    ["down", "Expense", "Money going out", { kind: "txn", type: "expense", date: d }],
+    ["up", "Income", "Money coming in", { kind: "txn", type: "income", date: d }],
+    ["savings", "Save toward a goal", "Put money aside", { kind: "txn", type: "saving", date: d }],
+    ["swap", "Transfer", "Between your accounts", { kind: "txn", type: "transfer", date: d }],
+    ["heart", "Wish", "Something you want", { kind: "wish" }],
+  ];
+  return (
+    <Sheet title={date && date !== today() ? `Add for ${fmtDay(d, { weekday: "short", day: "numeric", month: "short" })}` : "Add"} onClose={close}>
+      <div className="quick">
+        {items.map(([icon, t, s, e]) => (
+          <button key={t} type="button" onClick={() => open(e)}>
+            <span className={`q-ico q-${icon}`}><Icon name={icon} /></span>
+            <b>{t}</b><small>{s}</small>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ── plan ── */
+function PlanForm({ plan, date, occurrence, close }: { plan?: Plan; date?: string; occurrence?: string; close: () => void }) {
+  const { put, del } = useData();
+  const [f, setF] = useState<Plan>(plan ?? { id: uid("p_"), title: "", date: date ?? today(), area: "work", repeat: "none", done: false, createdAt: nowIso() });
+  const set = <K extends keyof Plan>(k: K, v: Plan[K]) => setF((x) => ({ ...x, [k]: v }));
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!f.title.trim()) return;
+    await put("plans", { ...f, title: f.title.trim(), start: f.start || undefined, end: f.end || undefined, notes: f.notes?.trim() || undefined });
+    close();
+  };
+  const remove = async (which: "one" | "future" | "all") => {
+    if (!plan) return;
+    if (which === "all") await del("plans", plan.id);
+    else if (which === "one" && occurrence) await put("plans", { ...plan, skipOn: [...(plan.skipOn ?? []), occurrence] });
+    else if (which === "future" && occurrence) {
+      if (occurrence <= plan.date) await del("plans", plan.id);
+      else { const d = new Date(occurrence + "T12:00:00"); d.setDate(d.getDate() - 1); await put("plans", { ...plan, until: d.toISOString().slice(0, 10) }); }
+    }
+    close();
+  };
+  const [asking, setAsking] = useState(false);
+  return (
+    <Sheet title={plan ? "Edit plan" : "Plan something"} onClose={close}>
+      <form className="form" onSubmit={submit}>
+        <label className="f">What
+          <input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Gym, Team meeting, Call Mom" required />
+        </label>
+        <fieldset className="f">
+          <legend>Area of life</legend>
+          <span className="chips">
+            {(Object.keys(AREAS) as Area[]).map((a) => (
+              <button type="button" key={a} className={`chip area ${f.area === a ? "on" : ""}`} style={{ ["--c" as string]: AREAS[a].color }} aria-pressed={f.area === a} onClick={() => set("area", a)}>
+                {AREAS[a].emoji} {AREAS[a].label}
+              </button>
+            ))}
+          </span>
+        </fieldset>
+        <div className="row3">
+          <label className="f">Day<input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} required /></label>
+          <label className="f">From<input type="time" value={f.start ?? ""} onChange={(e) => set("start", e.target.value)} /></label>
+          <label className="f">To<input type="time" value={f.end ?? ""} onChange={(e) => set("end", e.target.value)} /></label>
+        </div>
+        <label className="f">Repeat
+          <select value={f.repeat} onChange={(e) => set("repeat", e.target.value as Repeat)}>
+            {(Object.keys(REPEATS) as Repeat[]).map((r) => <option key={r} value={r}>{REPEATS[r]}</option>)}
+          </select>
+        </label>
+        <label className="f">Notes<textarea rows={2} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} placeholder="Optional" /></label>
+        {asking ? (
+          <div className="ask">
+            <p>This plan repeats. Delete…</p>
+            <div className="ask-btns">
+              {occurrence && <button type="button" className="btn soft" onClick={() => remove("one")}>Only this day</button>}
+              {occurrence && <button type="button" className="btn soft" onClick={() => remove("future")}>This day and after</button>}
+              <button type="button" className="btn soft danger" onClick={() => remove("all")}>Every day</button>
+              <button type="button" className="btn ghost" onClick={() => setAsking(false)}>Keep it</button>
+            </div>
+          </div>
+        ) : (
+          <Foot onDelete={plan ? () => (plan.repeat !== "none" ? setAsking(true) : confirm(`Delete "${plan.title}"?`) && remove("all")) : undefined} label={plan ? "Save" : "Add to calendar"} />
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
+/* ── money in / out / saved / moved ── */
+const TYPE_TITLE: Record<TxnType, string> = { expense: "Expense", income: "Income", saving: "Save toward a goal", transfer: "Transfer" };
+function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, preset, close }: { type?: TxnType; txn?: Txn; date?: string; goalId?: string; billId?: string; wishId?: string; due?: string; preset?: Partial<Txn>; close: () => void }) {
+  const { accounts, goals, txns, bills, wishes, put, del, me } = useData();
+  const wish = wishes.find((w) => w.id === (txn?.wishId ?? wishId));
+  const live = accounts.filter((a) => !a.archived);
+  const bill = bills.find((b) => b.id === (txn?.billId ?? billId));
+  const [f, setF] = useState<Txn>(txn ?? {
+    id: uid("t_"), type, amount: bill?.amount ?? wish?.price ?? 0, wishId, date: date ?? today(), createdAt: nowIso(),
+    category: type === "income" && goalId ? "From savings" : type === "income" ? "Salary" : type === "saving" ? "Savings" : type === "transfer" ? "Transfer" : bill?.category ?? "Food",
+    accountId: bill?.accountId ?? live[0]?.id, toAccountId: type === "transfer" ? live[1]?.id : undefined,
+    goalId: goalId ?? (type === "saving" ? goals.find((g) => g.status === "active")?.id : undefined), billId, note: bill ? bill.name : wish?.name, ...preset,
+  });
+  const [amt, setAmt] = useState(f.amount ? String(f.amount) : "");
+  const [toAmt, setToAmt] = useState(f.toAmount ? String(f.toAmount) : "");
+  const set = <K extends keyof Txn>(k: K, v: Txn[K]) => setF((x) => ({ ...x, [k]: v }));
+  const bal = balances(accounts, txns);
+  const from = accounts.find((a) => a.id === f.accountId), to = accounts.find((a) => a.id === f.toAccountId);
+  const crossCur = f.type === "transfer" && from && to && from.currency !== to.currency;
+  const cats = f.type === "income" ? INCOME_CATS : EXPENSE_CATS;
+  const fromGoal = f.type === "expense" && !f.accountId && !!f.goalId;
+  const takeOut = f.type === "income" && !!f.goalId;
+  const goal = goals.find((g) => g.id === f.goalId);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const amount = num(amt);
+    if (!amount) return;
+    if (f.type === "saving" && !f.goalId) return alert("Pick a goal to save toward.");
+    if (f.type === "transfer" && (!f.accountId || !f.toAccountId || f.accountId === f.toAccountId)) return alert("Pick two different accounts.");
+    const next: Txn = { ...f, amount, toAmount: crossCur ? num(toAmt) || undefined : undefined, note: f.note?.trim() || undefined };
+    await put("txns", next);
+    if (bill && !txn) await put("bills", { ...bill, paid: { ...bill.paid, [billKeyFor(bill, due ?? next.date)]: next.id } });
+    if (wish && !txn) await put("wishes", { ...wish, status: "bought", boughtOn: next.date });
+    close();
+  };
+  return (
+    <Sheet title={txn ? `Edit ${TYPE_TITLE[f.type].toLowerCase()}` : bill ? `Pay ${bill.name}` : wish ? `Bought: ${wish.name}` : takeOut ? "Take money out of a goal" : TYPE_TITLE[f.type]} onClose={close}>
+      <form className="form" onSubmit={submit}>
+        {!txn && !bill && !wish && !takeOut && (
+          <span className="seg">
+            {(["expense", "income", "saving", "transfer"] as TxnType[]).map((t) => (
+              <button type="button" key={t} className={f.type === t ? "on" : ""} aria-pressed={f.type === t} onClick={() => setF((x) => ({ ...x, type: t, category: t === "income" ? "Salary" : t === "saving" ? "Savings" : t === "transfer" ? "Transfer" : "Food", goalId: t === "saving" ? x.goalId ?? goals.find((g) => g.status === "active")?.id : undefined, toAccountId: t === "transfer" ? live.find((a) => a.id !== x.accountId)?.id : undefined }))}>
+                {t === "saving" ? "Save" : TYPE_TITLE[t]}
+              </button>
+            ))}
+          </span>
+        )}
+        <label className="f big-amount">Amount
+          <span className="amount-in">
+            <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="0" required autoComplete="off" />
+            <em>{fromGoal ? goals.find((g) => g.id === f.goalId)?.currency : from?.currency ?? "ETB"}</em>
+          </span>
+        </label>
+        {takeOut && <p className="muted">Moves money out of <b>{goal?.emoji} {goal?.name}</b> back into an account. It isn't counted as income.</p>}
+        {(f.type === "expense" || (f.type === "income" && !takeOut)) && (
+          <fieldset className="f">
+            <legend>Category</legend>
+            <span className="chips">
+              {Object.entries(cats).map(([c, e]) => (
+                <button type="button" key={c} className={`chip ${f.category === c ? "on" : ""}`} aria-pressed={f.category === c} onClick={() => set("category", c)}>{e} {c}</button>
+              ))}
+            </span>
+          </fieldset>
+        )}
+        {f.type === "saving" && (
+          <label className="f">Goal
+            <select value={f.goalId ?? ""} onChange={(e) => set("goalId", e.target.value)} required>
+              <option value="" disabled>Choose a goal</option>
+              {goals.filter((g) => g.status === "active" || g.id === f.goalId).map((g) => <option key={g.id} value={g.id}>{g.emoji} {g.name} · {fmt(goalSaved(g, txns, accounts, me), g.currency)} of {fmt(g.target, g.currency)}</option>)}
+            </select>
+          </label>
+        )}
+        {!fromGoal && (
+          <div className={f.type === "transfer" ? "row2" : ""}>
+            <label className="f">{f.type === "income" ? "Into" : "From"}
+              <select value={f.accountId ?? ""} onChange={(e) => set("accountId", e.target.value)} required>
+                {live.map((a) => <option key={a.id} value={a.id}>{a.name} · {fmt(bal[a.id] ?? 0, a.currency)}</option>)}
+              </select>
+            </label>
+            {f.type === "transfer" && (
+              <label className="f">To
+                <select value={f.toAccountId ?? ""} onChange={(e) => set("toAccountId", e.target.value)} required>
+                  {live.filter((a) => a.id !== f.accountId).map((a) => <option key={a.id} value={a.id}>{a.name} · {fmt(bal[a.id] ?? 0, a.currency)}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {crossCur && (
+          <label className="f">Arrives as ({to!.currency})
+            <input inputMode="decimal" value={toAmt} onChange={(e) => setToAmt(e.target.value)} placeholder={String(Math.round(num(amt) * ((me.rates[from!.currency] ?? 1) / (me.rates[to!.currency] ?? 1)) * 100) / 100)} />
+          </label>
+        )}
+        <div className="row2">
+          <label className="f">Day<input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} required /></label>
+          <label className="f">Note<input value={f.note ?? ""} onChange={(e) => set("note", e.target.value)} placeholder="Optional" /></label>
+        </div>
+        <Foot onDelete={txn ? async () => { if (confirm("Delete this entry?")) { await del("txns", txn.id); if (bill) { const p = { ...bill.paid }; for (const k in p) if (p[k] === txn.id) delete p[k]; await put("bills", { ...bill, paid: p }); } close(); } } : undefined} label={txn ? "Save" : takeOut ? "Take out" : f.type === "saving" ? "Save it" : bill ? "Mark as paid" : wish ? "Record purchase" : "Add"} />
+      </form>
+    </Sheet>
+  );
+}
+const billKeyFor = (b: Bill, day: string) => (b.every === "month" ? day.slice(0, 7) : b.every === "year" ? day.slice(0, 4) : "once");
+
+/* ── goal ── */
+const GOAL_EMOJI = ["🎯", "💻", "📷", "🛟", "✈️", "🗾", "🏡", "🚗", "🎓", "💍", "🕋", "📱", "🛋️", "🌍"];
+function GoalForm({ goal, wish, close }: { goal?: Goal; wish?: Wish; close: () => void }) {
+  const { put, del, txns, wishes } = useData();
+  const [f, setF] = useState<Goal>(goal ?? { id: uid("g_"), name: wish?.name ?? "", emoji: wish ? "🎯" : "🎯", target: wish?.price ?? 0, currency: wish?.currency ?? "ETB", status: "active", createdAt: nowIso() });
+  const [target, setTarget] = useState(f.target ? String(f.target) : "");
+  const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setF((x) => ({ ...x, [k]: v }));
+  const used = !!goal && txns.some((t) => t.goalId === goal.id);
+  return (
+    <Sheet title={goal ? "Edit goal" : wish ? `Save for ${wish.name}` : "New savings goal"} onClose={close}>
+      <form className="form" onSubmit={async (e) => {
+        e.preventDefault();
+        const t = num(target); if (!f.name.trim() || !t) return;
+        await put("goals", { ...f, name: f.name.trim(), target: t, targetDate: f.targetDate || undefined });
+        if (wish) await put("wishes", { ...wish, goalId: f.id });
+        close();
+      }}>
+        <fieldset className="f"><legend>Icon</legend>
+          <span className="chips emoji">{GOAL_EMOJI.map((em) => <button type="button" key={em} className={`chip ${f.emoji === em ? "on" : ""}`} aria-pressed={f.emoji === em} onClick={() => set("emoji", em)}>{em}</button>)}</span>
+        </fieldset>
+        <label className="f">Name<input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Emergency fund" required /></label>
+        <div className="row2">
+          <label className="f">Target<input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} required /></label>
+          <label className="f">Currency
+            <select value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)} disabled={used}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+          </label>
+        </div>
+        <label className="f">Reach it by<input type="date" value={f.targetDate ?? ""} onChange={(e) => set("targetDate", e.target.value)} /></label>
+        <Foot onDelete={goal ? async () => {
+          if (used && !confirm(`"${goal.name}" has savings in it. Deleting the goal also deletes those saving entries, and the money goes back to your accounts. Continue?`)) return;
+          if (!used && !confirm(`Delete "${goal.name}"?`)) return;
+          for (const t of txns.filter((t) => t.goalId === goal.id)) await del("txns", t.id);
+          for (const w of wishes.filter((w) => w.goalId === goal.id)) await put("wishes", { ...w, goalId: undefined });
+          await del("goals", goal.id); close();
+        } : undefined} label={goal ? "Save" : "Create goal"} />
+      </form>
+    </Sheet>
+  );
+}
+
+/* ── wish ── */
+function WishForm({ wish, close }: { wish?: Wish; close: () => void }) {
+  const { put, del } = useData();
+  const [f, setF] = useState<Wish>(wish ?? { id: uid("w_"), name: "", price: 0, currency: "ETB", priority: "medium", status: "want", createdAt: nowIso() });
+  const [price, setPrice] = useState(f.price ? String(f.price) : "");
+  const set = <K extends keyof Wish>(k: K, v: Wish[K]) => setF((x) => ({ ...x, [k]: v }));
+  return (
+    <Sheet title={wish ? "Edit wish" : "Something you want"} onClose={close}>
+      <form className="form" onSubmit={async (e) => { e.preventDefault(); if (!f.name.trim()) return; await put("wishes", { ...f, name: f.name.trim(), price: num(price), link: f.link?.trim() || undefined, image: f.image?.trim() || undefined, note: f.note?.trim() || undefined }); close(); }}>
+        <label className="f">What<input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. New phone" required /></label>
+        <div className="row2">
+          <label className="f">Price<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" /></label>
+          <label className="f">Currency<select value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        </div>
+        <fieldset className="f"><legend>Priority</legend>
+          <span className="seg">{(["low", "medium", "high"] as const).map((p) => <button type="button" key={p} className={f.priority === p ? "on" : ""} aria-pressed={f.priority === p} onClick={() => set("priority", p)}>{p[0].toUpperCase() + p.slice(1)}</button>)}</span>
+        </fieldset>
+        <label className="f">Link<input type="url" value={f.link ?? ""} onChange={(e) => set("link", e.target.value)} placeholder="https://…" /></label>
+        <label className="f">Picture link<input type="url" value={f.image ?? ""} onChange={(e) => set("image", e.target.value)} placeholder="Paste an image address (optional)" /></label>
+        <label className="f">Why I want it<textarea rows={2} value={f.note ?? ""} onChange={(e) => set("note", e.target.value)} /></label>
+        <Foot onDelete={wish ? async () => { if (confirm(`Delete "${wish.name}"?`)) { await del("wishes", wish.id); close(); } } : undefined} label={wish ? "Save" : "Add to wishlist"} />
+      </form>
+    </Sheet>
+  );
+}
+
+/* ── bill ── */
+function BillForm({ bill, close }: { bill?: Bill; close: () => void }) {
+  const { put, del, accounts } = useData();
+  const [f, setF] = useState<Bill>(bill ?? { id: uid("b_"), name: "", amount: 0, currency: "ETB", category: "Utilities", every: "month", day: new Date().getDate(), accountId: accounts[0]?.id, paid: {}, createdAt: nowIso() });
+  const [amt, setAmt] = useState(f.amount ? String(f.amount) : "");
+  const set = <K extends keyof Bill>(k: K, v: Bill[K]) => setF((x) => ({ ...x, [k]: v }));
+  return (
+    <Sheet title={bill ? "Edit bill" : "New bill or subscription"} onClose={close}>
+      <form className="form" onSubmit={async (e) => {
+        e.preventDefault(); if (!f.name.trim()) return;
+        const acc = accounts.find((a) => a.id === f.accountId);
+        await put("bills", { ...f, name: f.name.trim(), amount: num(amt), currency: acc?.currency ?? f.currency, date: f.every === "month" ? undefined : f.date ?? today() });
+        close();
+      }}>
+        <label className="f">Name<input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Rent, Internet, Netflix" required /></label>
+        <div className="row2">
+          <label className="f">Amount<input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} required /></label>
+          <label className="f">Paid from<select value={f.accountId ?? ""} onChange={(e) => set("accountId", e.target.value)}>{accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}</select></label>
+        </div>
+        <fieldset className="f"><legend>How often</legend>
+          <span className="seg">{(["month", "year", "once"] as const).map((v) => <button type="button" key={v} className={f.every === v ? "on" : ""} aria-pressed={f.every === v} onClick={() => set("every", v)}>{v === "month" ? "Monthly" : v === "year" ? "Yearly" : "Once"}</button>)}</span>
+        </fieldset>
+        {f.every === "month"
+          ? <label className="f">Due on day<input type="number" min={1} max={31} value={f.day} onChange={(e) => set("day", Math.max(1, Math.min(31, Number(e.target.value) || 1)))} /></label>
+          : <label className="f">Due date<input type="date" value={f.date ?? today()} onChange={(e) => set("date", e.target.value)} /></label>}
+        <label className="f">Category<select value={f.category} onChange={(e) => set("category", e.target.value)}>{Object.keys(EXPENSE_CATS).map((c) => <option key={c}>{c}</option>)}</select></label>
+        <Foot onDelete={bill ? async () => { if (confirm(`Delete "${bill.name}"? Payments you already recorded stay.`)) { await del("bills", bill.id); close(); } } : undefined} label={bill ? "Save" : "Add bill"} />
+      </form>
+    </Sheet>
+  );
+}
+
+/* ── account ── */
+const ACC_COLORS = ["#6f8f5f", "#7a4e8a", "#2d7fc1", "#c18b62", "#263c35", "#b5523f", "#3f8a7d", "#8a7f6f"];
+function AccountForm({ account, close }: { account?: Account; close: () => void }) {
+  const { put, del, txns } = useData();
+  const [f, setF] = useState<Account>(account ?? { id: uid("a_"), name: "", type: "bank", currency: "ETB", opening: 0, color: ACC_COLORS[0], createdAt: nowIso() });
+  const [opening, setOpening] = useState(String(f.opening || ""));
+  const set = <K extends keyof Account>(k: K, v: Account[K]) => setF((x) => ({ ...x, [k]: v }));
+  const used = !!account && txns.some((t) => t.accountId === account.id || t.toAccountId === account.id);
+  return (
+    <Sheet title={account ? "Edit account" : "New account"} onClose={close}>
+      <form className="form" onSubmit={async (e) => { e.preventDefault(); if (!f.name.trim()) return; await put("accounts", { ...f, name: f.name.trim(), opening: num(opening) }); close(); }}>
+        <label className="f">Name<input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. CBE, Awash, telebirr, M-Pesa" required /></label>
+        <fieldset className="f"><legend>Type</legend>
+          <span className="seg">{(["cash", "bank", "mobile", "card"] as AccountType[]).map((t) => <button type="button" key={t} className={f.type === t ? "on" : ""} aria-pressed={f.type === t} onClick={() => set("type", t)}>{t === "mobile" ? "Mobile money" : t[0].toUpperCase() + t.slice(1)}</button>)}</span>
+        </fieldset>
+        <div className="row2">
+          <label className="f">Balance when you start<input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" /></label>
+          <label className="f">Currency<select value={f.currency} disabled={used} onChange={(e) => set("currency", e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        </div>
+        <fieldset className="f"><legend>Colour</legend>
+          <span className="swatches">{ACC_COLORS.map((c) => <button type="button" key={c} aria-label={`Colour ${c}`} aria-pressed={f.color === c} className={f.color === c ? "on" : ""} style={{ background: c }} onClick={() => set("color", c)} />)}</span>
+        </fieldset>
+        <Foot onDelete={account ? async () => {
+          if (used) { if (confirm(`"${account.name}" has entries, so it can't be deleted. Hide it instead?`)) { await put("accounts", { ...account, archived: true }); close(); } return; }
+          if (confirm(`Delete "${account.name}"?`)) { await del("accounts", account.id); close(); }
+        } : undefined} label={account ? "Save" : "Add account"} />
+      </form>
+    </Sheet>
+  );
+}
+
+/* ── budget ── */
+function BudgetForm({ budget, close }: { budget?: Budget; close: () => void }) {
+  const { put, del, budgets, me } = useData();
+  const free = Object.keys(EXPENSE_CATS).filter((c) => c === budget?.category || !budgets.some((b) => b.category === c));
+  const [cat, setCat] = useState(budget?.category ?? free[0]);
+  const [amt, setAmt] = useState(budget ? String(budget.amount) : "");
+  return (
+    <Sheet title={budget ? `${budget.category} budget` : "New monthly budget"} onClose={close}>
+      <form className="form" onSubmit={async (e) => { e.preventDefault(); const a = num(amt); if (!a) return; await put("budgets", { id: budget?.id ?? uid("bu_"), category: cat, amount: a, createdAt: budget?.createdAt ?? nowIso() }); close(); }}>
+        <label className="f">Category<select value={cat} onChange={(e) => setCat(e.target.value)} disabled={!!budget}>{free.map((c) => <option key={c} value={c}>{EXPENSE_CATS[c]} {c}</option>)}</select></label>
+        <label className="f">Limit per month ({me.base})<input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} required /></label>
+        <Foot onDelete={budget ? async () => { if (confirm(`Remove the ${budget.category} budget?`)) { await del("budgets", budget.id); close(); } } : undefined} label={budget ? "Save" : "Add budget"} />
+      </form>
+    </Sheet>
+  );
+}

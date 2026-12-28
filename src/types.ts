@@ -1,0 +1,130 @@
+// ── MIZAN data model. Every collection lives under users/{uid}/<collection> in Firestore. ──
+
+export type Area = "work" | "life" | "health" | "family" | "learning" | "faith" | "money" | "home";
+export const AREAS: Record<Area, { label: string; emoji: string; color: string }> = {
+  work: { label: "Work", emoji: "💼", color: "#3f6b8a" },
+  life: { label: "Life", emoji: "🌿", color: "#6f8f5f" },
+  health: { label: "Health", emoji: "🏃", color: "#c0705a" },
+  family: { label: "Family", emoji: "🏡", color: "#c18b62" },
+  learning: { label: "Learning", emoji: "📚", color: "#7a6aa6" },
+  faith: { label: "Faith", emoji: "🤲", color: "#3f8a7d" },
+  money: { label: "Money", emoji: "💰", color: "#b8913a" },
+  home: { label: "Home", emoji: "🧺", color: "#8a7f6f" },
+};
+
+export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
+export const REPEATS: Record<Repeat, string> = { none: "Once", daily: "Every day", weekdays: "Weekdays", weekly: "Every week", monthly: "Every month" };
+
+export type Plan = {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD (first day for repeats)
+  start?: string; // HH:MM
+  end?: string;
+  area: Area;
+  notes?: string;
+  repeat: Repeat;
+  done: boolean; // one-off plans
+  doneOn?: string[]; // repeating plans: days ticked off
+  skipOn?: string[]; // repeating plans: days removed
+  until?: string; // repeating plans stop after this day
+  createdAt: string;
+};
+
+export type Focus = { id: string; scope: "day" | "week" | "month"; key: string; text: string; done: boolean; createdAt: string };
+
+export type Currency = "ETB" | "USD" | "EUR" | "SAR" | "AED" | "GBP";
+export const CURRENCIES: Currency[] = ["ETB", "USD", "EUR", "SAR", "AED", "GBP"];
+
+export type AccountType = "cash" | "bank" | "mobile" | "card";
+export type Account = { id: string; name: string; type: AccountType; currency: Currency; opening: number; color: string; archived?: boolean; createdAt: string };
+
+export type TxnType = "income" | "expense" | "transfer" | "saving";
+export type Txn = {
+  id: string;
+  type: TxnType;
+  amount: number; // in the account's currency
+  accountId?: string; // from (expense, transfer, saving) or to (income); empty when paid from a goal
+  toAccountId?: string; // transfer
+  toAmount?: number; // transfer between currencies
+  category: string;
+  date: string;
+  note?: string;
+  goalId?: string; // saving into a goal, or a purchase paid from a goal
+  billId?: string;
+  wishId?: string;
+  createdAt: string;
+};
+
+export type Budget = { id: string; category: string; amount: number; createdAt: string }; // monthly, in ETB
+
+export type Goal = {
+  id: string;
+  name: string;
+  emoji: string;
+  target: number;
+  currency: Currency;
+  targetDate?: string;
+  status: "active" | "reached" | "spent";
+  createdAt: string;
+};
+
+export type Wish = {
+  id: string;
+  name: string;
+  price: number;
+  currency: Currency;
+  priority: "low" | "medium" | "high";
+  link?: string;
+  image?: string; // image URL
+  note?: string;
+  goalId?: string;
+  status: "want" | "bought" | "dropped";
+  boughtOn?: string;
+  createdAt: string;
+};
+
+export type Bill = {
+  id: string;
+  name: string;
+  amount: number;
+  currency: Currency;
+  category: string;
+  every: "month" | "year" | "once";
+  day: number; // day of month for monthly
+  date?: string; // first/only date (yearly & once use its month/day)
+  accountId?: string;
+  paid: Record<string, string>; // period key (YYYY-MM / YYYY / once) -> txn id
+  createdAt: string;
+};
+
+export type ShopList = { id: string; name: string; emoji: string; budget?: number; items: { id: string; name: string; est?: number; actual?: number; done: boolean }[]; createdAt: string };
+
+export type Settings = { id: "me"; name?: string; base: Currency; rates: Partial<Record<Currency, number>>; seeded?: boolean; weekStart: 0 | 1 };
+
+export type Collections = {
+  plans: Plan;
+  focus: Focus;
+  accounts: Account;
+  txns: Txn;
+  budgets: Budget;
+  goals: Goal;
+  wishes: Wish;
+  bills: Bill;
+  lists: ShopList;
+  settings: Settings;
+};
+export type Col = keyof Collections;
+export const COLS: Col[] = ["plans", "focus", "accounts", "txns", "budgets", "goals", "wishes", "bills", "lists", "settings"];
+
+export const EXPENSE_CATS: Record<string, string> = {
+  Food: "🍲", Groceries: "🧺", Transport: "🚕", Rent: "🏠", Utilities: "💡", "Phone & internet": "📶", Shopping: "🛍️", Health: "🩺",
+  Family: "👨‍👩‍👧", Giving: "🤲", Education: "🎓", Fun: "🎉", Travel: "✈️", Coffee: "☕", Subscriptions: "🔁", Other: "•",
+};
+export const INCOME_CATS: Record<string, string> = { Salary: "💼", Freelance: "🧑‍💻", Business: "🏪", Gift: "🎁", Refund: "↩️", Other: "•" };
+export const catEmoji = (c: string) => EXPENSE_CATS[c] ?? INCOME_CATS[c] ?? (c === "Savings" || c === "From savings" ? "🫙" : c === "Transfer" ? "⇄" : "•");
+
+export const uid = (p = "") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const today = () => ymd(new Date());
+export const nowIso = () => new Date().toISOString();
