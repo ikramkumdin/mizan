@@ -553,6 +553,8 @@ function SourceForm({ source, close }: { source?: IncomeSource; close: () => voi
   const active = goals.filter((g) => g.status === "active");
   const acc = accounts.find((a) => a.id === f.accountId);
   const used = !!source && txns.some((t) => t.sourceId === source.id);
+  const [newGoal, setNewGoal] = useState<{ row: number; name: string; target: string } | null>(null);
+  const [goalCur, setGoalCur] = useState<Currency>(acc?.currency ?? "ETB");
   const setRow = (i: number, p: Partial<IncomeSource["plan"][number]>) => set("plan", f.plan.map((r, j) => (j === i ? { ...r, ...p } : r)));
   return (
     <Sheet title={source ? "Edit income" : "New income source"} onClose={close}>
@@ -571,7 +573,7 @@ function SourceForm({ source, close }: { source?: IncomeSource; close: () => voi
           <label className="f">They pay in<select value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
         <fieldset className="f"><legend>How often</legend>
-          <span className="seg">{([["month", "Monthly"], ["twice", "Twice a month"], ["week", "Weekly"], ["irregular", "Now and then"]] as const).map(([v, l]) => <button type="button" key={v} className={f.every === v ? "on" : ""} aria-pressed={f.every === v} onClick={() => set("every", v)}>{l}</button>)}</span>
+          <span className="seg seg-4">{([["month", "Monthly"], ["twice", "Twice a month"], ["week", "Weekly"], ["irregular", "Now and then"]] as const).map(([v, l]) => <button type="button" key={v} className={f.every === v ? "on" : ""} aria-pressed={f.every === v} onClick={() => set("every", v)}>{l}</button>)}</span>
         </fieldset>
         {(f.every === "month" || f.every === "twice") && (
           <div className="row2">
@@ -585,23 +587,48 @@ function SourceForm({ source, close }: { source?: IncomeSource; close: () => voi
         <label className="f">Lands in<select value={f.accountId ?? ""} onChange={(e) => set("accountId", e.target.value)}>{accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}</select></label>
         {acc && acc.currency !== f.currency && <p className="muted small">Paid in {f.currency}, converted into {acc.currency}. MIZAN will fill in today's rate ({fmt(rate(f.currency, me) / rate(acc.currency, me), acc.currency)} per {f.currency}) and you can change it each time.</p>}
 
-        <fieldset className="f plan-edit">
-          <legend>Saving plan: from each payment, put aside…</legend>
+        <div className="f plan-edit">
+          <span className="plan-edit-title">Saving plan: from each payment, put aside…</span>
           {f.plan.map((p, i) => (
             <div key={p.id} className="plan-row">
               <span className="amount-in sm"><input inputMode="decimal" aria-label="Amount" value={p.value || ""} onChange={(e) => setRow(i, { value: num(e.target.value) })} placeholder="0" /><em>
                 <select className="cur-pick" aria-label="Percent or amount" value={p.mode} onChange={(e) => setRow(i, { mode: e.target.value as "percent" | "amount" })}><option value="percent">%</option><option value="amount">{acc?.currency ?? "ETB"}</option></select></em></span>
               <span className="plan-to">into</span>
-              <select aria-label="Goal" value={p.goalId} onChange={(e) => setRow(i, { goalId: e.target.value })}>
+              <select aria-label="Goal" value={p.goalId} onChange={(e) => (e.target.value === "__new" ? setNewGoal({ row: i, name: "", target: "" }) : setRow(i, { goalId: e.target.value }))}>
                 <option value="" disabled>Choose a goal</option>
                 {active.map((g) => <option key={g.id} value={g.id}>{g.emoji} {g.name}</option>)}
+                <option value="__new">＋ New goal…</option>
               </select>
               <button type="button" className="icon-btn xs" aria-label="Remove" onClick={() => set("plan", f.plan.filter((_, j) => j !== i))}><Icon name="x" size={14} /></button>
             </div>
           ))}
-          {active.length ? <button type="button" className="btn soft sm" onClick={() => set("plan", [...f.plan, { id: uid("pl"), goalId: active[0].id, mode: "percent", value: 10 }])}><Icon name="plus" size={15} /> Add to plan</button>
-            : <p className="muted small">Create a savings goal first, then you can send part of every payment to it.</p>}
-        </fieldset>
+          {newGoal ? (
+            <div className="new-acc">
+              <b>New savings goal</b>
+              <label className="f">What are you saving for?<input value={newGoal.name} onChange={(e) => setNewGoal({ ...newGoal, name: e.target.value })} placeholder="e.g. Emergency fund, New laptop, Hajj" autoFocus /></label>
+              <div className="row2">
+                <label className="f">Target<input inputMode="decimal" value={newGoal.target} onChange={(e) => setNewGoal({ ...newGoal, target: e.target.value })} placeholder="0" /></label>
+                <label className="f">Currency<select value={goalCur} onChange={(e) => setGoalCur(e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+              </div>
+              <div className="new-acc-btns">
+                <button type="button" className="btn ghost sm" onClick={() => setNewGoal(null)}>Cancel</button>
+                <button type="button" className="btn primary sm" disabled={!newGoal.name.trim() || !num(newGoal.target)} onClick={async () => {
+                  const g: Goal = { id: uid("g_"), name: newGoal.name.trim(), emoji: "🎯", target: num(newGoal.target), currency: goalCur, status: "active", createdAt: nowIso() };
+                  await put("goals", g);
+                  if (newGoal.row >= 0) setRow(newGoal.row, { goalId: g.id });
+                  else set("plan", [...f.plan, { id: uid("pl"), goalId: g.id, mode: "percent", value: 10 }]);
+                  setNewGoal(null);
+                }}>Create &amp; add to plan</button>
+              </div>
+            </div>
+          ) : (
+            <div className="plan-add">
+              {active.length > 0 && <button type="button" className="btn soft sm" onClick={() => set("plan", [...f.plan, { id: uid("pl"), goalId: active[0].id, mode: "percent", value: 10 }])}><Icon name="plus" size={15} /> Add to plan</button>}
+              <button type="button" className={`btn ${active.length ? "ghost" : "primary"} sm`} onClick={() => setNewGoal({ row: -1, name: "", target: "" })}><Icon name="target" size={15} /> {active.length ? "New goal" : "Create a savings goal"}</button>
+              {!active.length && <small className="muted">For example 10% of every payment into an emergency fund.</small>}
+            </div>
+          )}
+        </div>
         {source && <label className="check"><input type="checkbox" checked={!f.active} onChange={(e) => set("active", !e.target.checked)} /> I don't get paid from this anymore</label>}
         <Foot onDelete={source ? async () => {
           if (used) { if (confirm(`"${source.name}" has payments recorded, so it can't be deleted. Mark it as ended instead?`)) { await put("sources", { ...source, active: false }); close(); } return; }
