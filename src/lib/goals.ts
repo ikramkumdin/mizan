@@ -8,6 +8,8 @@ export function goalKind(g: Goal, wishes: Wish[]): GoalKind {
   if (wishes.some((w) => w.goalId === g.id)) return "wish";
   if (/emergenc|rainy|safety/i.test(g.name)) return "emergency";
   if (/retire|future|pension|old age/i.test(g.name)) return "future";
+  if (/trip|travel|holiday|vacation|flight|visit|tour/i.test(g.name)) return "travel";
+  if (/hobby|guitar|camera|riding|swim|class|lesson|craft|paint/i.test(g.name)) return "hobby";
   return "other";
 }
 

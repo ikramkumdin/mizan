@@ -344,7 +344,7 @@ function TxnForm({ type = "expense", txn, date, goalId, billId, wishId, due, pre
 const billKeyFor = (b: Bill, day: string) => (b.every === "month" ? day.slice(0, 7) : b.every === "year" ? day.slice(0, 4) : "once");
 
 /* ── goal ── */
-const GOAL_EMOJI = ["🎯", "💻", "📷", "🛟", "✈️", "🗾", "🏡", "🚗", "🎓", "💍", "🕋", "📱", "🛋️", "🌍"];
+const GOAL_EMOJI = ["🎯", "💻", "📷", "🛟", "✈️", "🗾", "🏝️", "⛰️", "🎨", "🎸", "🐎", "🏊", "🧶", "🏡", "🚗", "🎓", "💍", "🕋", "📱", "🛋️", "🌍"];
 function GoalForm({ goal, wish, goalKind: startKind, close }: { goal?: Goal; wish?: Wish; goalKind?: GoalKind; close: () => void }) {
   const { put, del, txns, wishes, accounts, goals, me } = useData();
   const startK: GoalKind = goal?.kind ?? (wish ? "wish" : startKind ?? "other");

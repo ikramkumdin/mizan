@@ -29,16 +29,21 @@ export function demoData(): Out {
   const goals: Goal[] = [
     { id: "g_mac", kind: "wish", name: "MacBook Air M4", emoji: "💻", target: 160000, currency: "ETB", targetDate: dom(28, 4), status: "active", createdAt: c },
     { id: "g_emergency", kind: "emergency", name: "Emergency fund", emoji: "🛟", target: 100000, currency: "ETB", accountId: "a_cbe", status: "active", createdAt: c },
-    { id: "g_japan", kind: "other", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
+    { id: "g_japan", kind: "travel", name: "Trip to Japan", emoji: "🗾", target: 3000, currency: "USD", targetDate: dom(1, 10), status: "active", createdAt: c },
   ];
   goals.push({ id: "g_ekub", kind: "ekub", name: "Office ekub", emoji: "👥", target: 60000, currency: "ETB", status: "active", createdAt: c,
     ekub: { amount: 5000, every: "month", start: dom(10, -3), members: 12, turn: dom(10, 2), payFrom: "a_cbe" }, targetDate: dom(10, 8) });
+  goals.push(
+    { id: "g_riding", kind: "hobby", name: "Horse riding lessons", emoji: "🐎", target: 18000, currency: "ETB", targetDate: dom(28, 3), status: "active", createdAt: c },
+    { id: "g_kindle", kind: "wish", name: "Kindle Paperwhite", emoji: "📱", target: 14500, currency: "ETB", status: "spent", doneOn: at(-20), createdAt: at(-110) },
+    { id: "g_lalibela", kind: "travel", name: "Lalibela at Genna", emoji: "⛰️", target: 25000, currency: "ETB", status: "reached", doneOn: at(-5), createdAt: at(-150) },
+  );
   goals.forEach((g) => add("goals", g));
 
   const wishes: Wish[] = [
     { id: "w_mac", name: "MacBook Air M4", price: 160000, currency: "ETB", priority: "high", goalId: "g_mac", note: "For work and photo editing.", status: "want", createdAt: c },
     { id: "w_cam", name: "Mirrorless camera", price: 95000, currency: "ETB", priority: "medium", note: "Sony a6400 or similar.", status: "want", createdAt: c },
-    { id: "w_kindle", name: "Kindle Paperwhite", price: 14500, currency: "ETB", priority: "low", status: "bought", boughtOn: at(-20), createdAt: c },
+    { id: "w_kindle", name: "Kindle Paperwhite", price: 14500, currency: "ETB", priority: "low", goalId: "g_kindle", status: "bought", boughtOn: at(-20), createdAt: c },
   ];
   wishes.forEach((w) => add("wishes", w));
 
@@ -52,6 +57,10 @@ export function demoData(): Out {
     { id: "s_free", name: "Freelance", emoji: "🧑‍💻", amount: 300, currency: "USD", every: "irregular", accountId: "a_usd", active: true, createdAt: c, plan: [] },
   ];
   sources.forEach((x) => add("sources", x));
+  for (const d of [-100, -70, -40]) add("txns", { id: uid("t_"), type: "saving", amount: 14500 / 3, category: "Savings", date: at(d), accountId: "a_cbe", goalId: "g_kindle", createdAt: c });
+  add("txns", { id: uid("t_"), type: "expense", amount: 14500, category: "Shopping", date: at(-20), goalId: "g_kindle", wishId: "w_kindle", note: "Kindle Paperwhite", createdAt: c });
+  for (const d of [-140, -110, -80, -50, -5]) add("txns", { id: uid("t_"), type: "saving", amount: 5000, category: "Savings", date: at(d), accountId: "a_telebirr", goalId: "g_lalibela", createdAt: c });
+  add("txns", { id: uid("t_"), type: "saving", amount: 3000, category: "Savings", date: at(-12), accountId: "a_cbe", goalId: "g_riding", createdAt: c });
   for (const m of [-3, -2, -1, 0]) add("txns", { id: uid("t_"), type: "saving", amount: 5000, category: "Ekub", date: dom(10, m), accountId: "a_cbe", goalId: "g_ekub", note: `Office ekub round ${m + 4}`, createdAt: c });
   const debts: Debt[] = [
     { id: "d_dawit", kind: "owe", who: "Dawit", amount: 20000, currency: "ETB", date: at(-40), due: at(12), note: "Laptop repair", createdAt: c },
