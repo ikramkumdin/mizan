@@ -221,6 +221,7 @@ export function Settings() {
         <p className="muted">iPhone: open the site in Safari → Share → <b>Add to Home Screen</b>. Android: Chrome menu → <b>Install app</b>.</p>
       </section>
       <p className="center muted small"><Logo small /> Your money, in balance.</p>
+      <p className="center muted small">Version {__BUILD__} UTC</p>
     </div>
   );
 }
