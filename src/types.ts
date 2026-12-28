@@ -141,7 +141,7 @@ export const EXPENSE_CATS: Record<string, string> = {
   Food: "🍲", Groceries: "🧺", Transport: "🚕", Rent: "🏠", Utilities: "💡", "Phone & internet": "📶", Shopping: "🛍️", Health: "🩺",
   Family: "👨‍👩‍👧", Giving: "🤲", Education: "🎓", Fun: "🎉", Travel: "✈️", Coffee: "☕", Subscriptions: "🔁", Other: "•",
 };
-export const INCOME_CATS: Record<string, string> = { Salary: "💼", Freelance: "🧑‍💻", Business: "🏪", Gift: "🎁", Refund: "↩️", Other: "•" };
+export const INCOME_CATS: Record<string, string> = { Salary: "💼", Freelance: "🧑‍💻", Business: "🏪", Exchange: "💱", Gift: "🎁", Refund: "↩️", Other: "•" };
 export const catEmoji = (c: string) => EXPENSE_CATS[c] ?? INCOME_CATS[c] ?? (c === "Savings" || c === "From savings" ? "🫙" : c === "Transfer" ? "⇄" : "•");
 
 export const uid = (p = "") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
